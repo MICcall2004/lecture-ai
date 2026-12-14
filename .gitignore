@@ -1,0 +1,14 @@
+# 개인 데이터 (수업 녹음, 녹취록, 노트) - 절대 커밋 금지
+data/
+
+# 비밀 값
+.env
+
+# 파이썬
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# macOS
+.DS_Store
