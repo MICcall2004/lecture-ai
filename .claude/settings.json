@@ -4,7 +4,7 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "python3 -m pytest -q || [ $? -eq 5 ]" }
+          { "type": "command", "command": "python -m pytest -q || [ $? -eq 5 ]" }
         ]
       }
     ]
