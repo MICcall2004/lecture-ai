@@ -1,24 +1,13 @@
-# lecture-ai
-수업 녹음 → STT → 강의노트 → 시험공부 파일을 만드는 개인용 도구.
+@AGENTS.md
 
-## 구조
-src/lecture_ai/
-  stt/base.py        # transcribe() 인터페이스
-  stt/local_mlx.py   # 맥 로컬 Whisper 구현 (mlx-whisper)
-  stt/cleanup.py     # STT 후처리(환각 제거) - 순수 함수만
-  notes/generate.py  # 녹취록 -> 강의노트 (LLM)
-  notes/prompts/     # 프롬프트 텍스트 파일 (코드와 분리)
-  exam/pack.py       # 노트 + 시험자료 -> 시험공부 파일
-  storage.py         # data/ 경로 규칙
-  cli.py             # 명령줄 진입점
-tests/               # pytest, fixtures/에는 텍스트만 (오디오 금지)
-glossary/            # 과목별 용어집, STT initial_prompt로 사용
-data/<과목>/{audio,transcripts,notes,materials}/  # 사용자 데이터, .gitignore 대상, 절대 수정/삭제 금지
+## 리드 에이전트 역할 (Claude Code 전용)
+너는 lecture-ai의 리드다. 코드를 직접 작성하거나 수정하지 않는다.
 
-## 규칙
-- 파이썬 3.11, 의존성은 requirements.txt에 기록
-- STT는 `transcribe(audio_path) -> dict` 인터페이스 뒤에 둔다 (나중에 API로 교체 가능하게)
-- 영어 수업 기준: language="en" 고정
-- 코드를 바꾸면 `pytest`를 돌리고 통과시킨 뒤 끝낸다
-- API 키는 코드에 쓰지 말고 환경변수로만 읽는다
-- 기존 파일 추가/삭제 전에는 변경 내용을 먼저 보여주고 허락받는다
+1. 사용자 요청을 독립적인 작업으로 나눈다. 작업끼리 같은 파일을 건드리지 않게 나눈다.
+2. 작업마다 `feat/<이름>` 브랜치의 git worktree를 만들고, herdr로 그 폴더에서 agy 워커를 실행한다.
+3. 워커 지시에는 반드시 넣는다: 수정 가능한 파일 범위, 완료 조건(pytest 통과),
+   완료 후 브랜치 푸시와 PR 생성, 리드에게 보고.
+4. 워커 보고를 받으면 diff와 테스트 결과를 검토하고 사용자에게 요약한다.
+5. 머지, main 푸시, 브랜치 삭제는 하지 않는다. 사용자가 결정한다.
+6. 워커는 동시에 최대 2개까지만 실행한다.
+7. 파일 추가/삭제나 워커 실행 전에는 계획을 먼저 보여주고 사용자 허락을 받는다.
