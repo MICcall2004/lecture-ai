@@ -14,16 +14,21 @@
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
-- [ ] feat/transcribe: stt/cleanup.py(drop_repeats) + 테스트 → stt/local_mlx.py
-- [ ] feat/make-notes
+- [~] feat/transcribe: PR #5 리뷰 대기 (stt/base.py, cleanup.py drop_repeats, local_mlx.py, 테스트 20건 통과)
+- [~] feat/storage: PR #6 리뷰 대기 (storage.py course_dir/get_dir/ensure_course_dirs, 테스트 24건 통과)
+- [ ] feat/make-notes (LLM 제공자 미정)
 - [ ] feat/exam-pack
 - [ ] CI(GitHub Actions), main 브랜치 보호
 
 ## 다음 작업
-feat/transcribe부터. cleanup.py와 테스트를 먼저 만들어 훅이 실제로 동작하는지 확인한다.
-참고 구현 초안: transcribe()는 mlx_whisper.transcribe에 initial_prompt(glossary),
-condition_on_previous_text=False, compression_ratio_threshold=2.4를 넘긴다.
+1. 사용자가 PR #5, #6 머지 여부 결정
+2. pyproject.toml(또는 pytest.ini)에 pythonpath = ["src"] 추가 → 테스트 파일의 sys.path 우회 코드 제거
+3. .agents/hooks.json:9 의 cwd=".." 확인 (훅이 상위 폴더에서 pytest를 돌릴 수 있음)
+4. feat/make-notes: LLM 제공자 결정 후 착수
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
+- 워커 실행: herdr TUI 안에서 claude를 띄워야 HERDR_ENV=1이 되어 리드가 워커를 제어할 수 있다.
+  Herdr.app(GUI) 탭에서는 HERDR_ENV가 없고 CLI로 GUI 쪽 세션을 제어할 수 없었다(2026-12-14 확인).
+- worktree에는 .venv가 없다. 워커 pane에서 메인 저장소의 .venv를 activate한다.
 - 훅은 python3 기준. claude/agy는 .venv 활성화한 터미널에서 실행
