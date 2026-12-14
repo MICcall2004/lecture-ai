@@ -1,0 +1,6 @@
+Welcome to Algorithms 101. Today we will study Dijkstra's algorithm.
+Thank you. Thank you. Thank you.
+Thank you.
+First, let's review priority queues. Priority queues support extract-min in logarithmic time.
+Any questions? Any questions?
+Great, let's move on to shortest paths.
