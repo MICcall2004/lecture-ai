@@ -1,15 +1,10 @@
 """storage.py 경로 규칙 테스트."""
 
 from pathlib import Path
-import sys
 
 import pytest
 
-_SRC_DIR = Path(__file__).resolve().parents[1] / "src"
-if str(_SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(_SRC_DIR))
-
-from lecture_ai.storage import (  # noqa: E402
+from lecture_ai.storage import (
     DEFAULT_DATA_DIR,
     SUBDIRS,
     course_dir,
