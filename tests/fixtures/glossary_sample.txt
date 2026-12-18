@@ -1,7 +1,0 @@
-# Algorithms course glossary
-Dijkstra's algorithm
-Bellman-Ford
-
-# Graph terms
-adjacency list
-priority queue
