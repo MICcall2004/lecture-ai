@@ -11,6 +11,12 @@
 - 노트 형식: 한국어 정리 + 핵심 용어는 영어 원문 병기, 영어 녹취록 원본 보관
 - 스택: 1단계 파이썬 스크립트로 파이프라인 검증 → 2단계 FastAPI + DB
 - 개발 방식: GitHub flow, 리드(Claude) + 워커(agy, 기본 1개 최대 2개), 머지는 사용자가 결정
+- 코드 주석 금지(docstring은 한 줄까지)
+  - 이유: 에이전트가 기존 주석을 읽고 흉내 내며 군더더기 코드를 찍어낸다(사용자 경험). "왜"는 PR 설명과 이 문서에 남긴다
+- 자동 머지: `docs/`, `chore/` PR 중 `src/` 변경이 없으면 CI 통과 시 자동 머지 (`.github/workflows/ci.yml`)
+  - 이유: 코드 로직이 없는 PR까지 매번 확인하는 부담을 줄인다. 코드 PR은 이해 확인 후 사용자가 머지
+- 머지된 브랜치 자동 삭제: 원격은 GitHub 설정, 로컬(worktree, 브랜치)은 리드가 머지 확인 후 정리
+  - 이유: 머지된 worktree가 남으면 옛 코드를 실수로 열거나 에이전트가 참고한다
 - 핵심 원칙: 인지부채 최소화. 머지되는 코드는 사용자가 전부 설명할 수 있어야 한다
   - 이유: AI가 쓴 코드를 이해하지 못한 채 쌓으면 나중에 고치거나 확장할 수 없다
   - 방법: 설계(시그니처+테스트) 사용자 승인 → 150줄 이하 PR → 이해 확인 질문 후 머지 (CLAUDE.md 10~13)
@@ -19,16 +25,19 @@
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
 - [x] feat/transcribe (PR #5): stt/base.py, cleanup.py drop_repeats, local_mlx.py
 - [x] feat/storage (PR #6): storage.py course_dir/get_dir/ensure_course_dirs
-- [~] chore/test-config (PR #8 리뷰 대기): pyproject.toml pythonpath, 테스트 sys.path 우회 제거. hooks.json cwd=".."는 맞음(agy 훅은 hooks.json 폴더에서 실행)
+- [x] chore/test-config (PR #8): pyproject.toml pythonpath. hooks.json cwd=".."는 맞음(agy 훅은 hooks.json 폴더에서 실행)
+- [x] CI (PR #10): pytest + docs/chore 자동 머지. 브랜치 보호는 private 무료 플랜이라 불가
+- [x] explain-diff-html 스킬 (PR #11): feat/refactor PR 설명 페이지 + 퀴즈
+- [ ] chore/ci-guard: ci.yml 자동 머지 조건에 `.github/` 변경도 제외 (`grep -qE '^(src|\.github)/'`)
 - [ ] refactor/simplify-stt: PR #5 과잉 설계 정리 (인지부채 상환)
 - [ ] feat/make-notes (LLM 제공자 미정)
 - [ ] feat/exam-pack
-- [ ] CI(GitHub Actions), main 브랜치 보호
 
 ## 다음 작업
-1. PR #8 머지 결정
-2. refactor/simplify-stt: drop_repeats는 Whisper 결과 dict만 받게, base.py는 시그니처만 (설계 승인 후)
-3. feat/make-notes: LLM 제공자 결정 후 착수
+1. chore/ci-guard: 워크플로 변경 PR이 자동 머지되는 구멍 막기
+2. refactor/simplify-stt: drop_repeats는 Whisper 결과 dict만 받게, base.py는 docstring만, 주석 제거 (설계 승인 후)
+3. 용어집 문제 결정: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비워서 용어집이 첫 30초에만 적용됨 (mlx_whisper/transcribe.py:532-534). 추천: 용어 교정은 노트 생성(LLM) 단계에서
+4. feat/make-notes: LLM 제공자 결정 후 착수
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
