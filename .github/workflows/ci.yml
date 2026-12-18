@@ -33,8 +33,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
-          if printf '%s\n' "$changed" | grep -q '^src/'; then
-            echo "Skipping auto-merge: changes under src/ detected."
+          if printf '%s\n' "$changed" | grep -qE '^(src|\.github)/'; then
+            echo "Skipping auto-merge: changes under src/ or .github/ detected."
             exit 0
           fi
-          gh pr merge "$PR_NUMBER" --squash
+          gh pr merge "$PR_NUMBER" --squash --delete-branch
