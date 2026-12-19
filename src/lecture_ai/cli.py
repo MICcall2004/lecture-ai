@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from lecture_ai.notes import generate
 from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir
 from lecture_ai.stt import local_mlx
 
@@ -43,8 +44,15 @@ def main(argv: list[str] | None = None) -> int:
     transcribe_parser.add_argument("course")
     transcribe_parser.add_argument("audio_path", type=Path)
 
+    notes_parser = subparsers.add_parser("notes")
+    notes_parser.add_argument("course")
+    notes_parser.add_argument("name")
+
     args = parser.parse_args(argv)
-    output_path = transcribe_course(args.course, args.audio_path)
+    if args.command == "transcribe":
+        output_path = transcribe_course(args.course, args.audio_path)
+    else:
+        output_path = generate.make_notes(args.course, args.name)
     print(output_path)
     return 0
 

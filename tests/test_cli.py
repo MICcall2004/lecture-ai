@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from lecture_ai import cli
+from lecture_ai.notes import generate
 from lecture_ai.stt import local_mlx
 
 
@@ -122,3 +123,20 @@ def test_main_transcribe_calls_transcribe_course(
 
     assert exit_code == 0
     assert recorded == [("cs101", Path("lec1.m4a"))]
+
+
+def test_main_notes_calls_make_notes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    recorded: list[tuple[str, str]] = []
+
+    def fake_make_notes(course: str, name: str) -> Path:
+        recorded.append((course, name))
+        return tmp_path / "test.md"
+
+    monkeypatch.setattr(generate, "make_notes", fake_make_notes)
+
+    exit_code = cli.main(["notes", "eng", "test"])
+
+    assert exit_code == 0
+    assert recorded == [("eng", "test")]
