@@ -23,6 +23,10 @@
 - 핵심 원칙: 인지부채 최소화. 머지되는 코드는 사용자가 전부 설명할 수 있어야 한다
   - 이유: AI가 쓴 코드를 이해하지 못한 채 쌓으면 나중에 고치거나 확장할 수 없다
   - 방법: 설계(시그니처+테스트) 사용자 승인 → 150줄 이하 PR → 이해 확인 질문 후 머지 (CLAUDE.md 10~13)
+- 뼈대 먼저: 파이프라인(STT → 노트 → 시험자료)을 끝까지 한 번 돌게 만든 뒤 품질 문제를 고친다
+  - 이유: 전체가 돌아야 어느 단계의 문제가 결과에 가장 큰지 알 수 있다
+- 알려진 문제는 이 문서의 "알려진 문제" 섹션에 기록한다
+  - 이유: 리드가 세션 시작 때 반드시 읽는 문서라 잊히지 않는다. 많아지면 GitHub Issues로 옮긴다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -33,14 +37,22 @@
 - [x] explain-diff-html 스킬 (PR #11): feat/refactor PR 설명 페이지 + 퀴즈
 - [x] 브랜치 자동 삭제 규칙, 주석 금지 결정 (PR #12)
 - [x] chore/ci-guard (PR #13): 자동 머지 조건에서 `.github/` 변경 제외, 머지 시 `--delete-branch`
-- [ ] refactor/simplify-stt: PR #5 과잉 설계 정리 (인지부채 상환)
+- [x] refactor/simplify-stt (PR #15): drop_repeats는 dict만, base.py는 docstring만, local_mlx.transcribe(audio_path, glossary_path=None)
+- [x] feat/cli-transcribe (PR #16): `python -m lecture_ai.cli transcribe <과목> <오디오>` → data/<과목>/transcripts/<stem>.json, 이미 있으면 FileExistsError
 - [ ] feat/make-notes (LLM 제공자 미정)
 - [ ] feat/exam-pack
 
 ## 다음 작업
-1. refactor/simplify-stt: drop_repeats는 Whisper 결과 dict만 받게, base.py는 docstring만, 주석 제거 (설계 승인 후)
-2. 용어집 문제 결정: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비워서 용어집이 첫 30초에만 적용됨 (mlx_whisper/transcribe.py:532-534). 추천: 용어 교정은 노트 생성(LLM) 단계에서
-3. feat/make-notes: LLM 제공자 결정 후 착수
+1. 실제 녹음으로 STT 실행 (사용자): `brew install ffmpeg` 후 cli transcribe, 녹취록 품질 확인
+2. feat/make-notes: LLM 제공자 결정 후 착수
+3. feat/exam-pack
+
+## 알려진 문제 (뼈대 완성 후 처리)
+- 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
+  - 처음 듣는 수업은 용어집을 미리 쓸 수 없다
+  - 후보: 노트 생성(LLM) 단계에서 data/<과목>/materials/ 강의자료로 용어 교정
+- 한 세그먼트 안의 반복 문장("Hi. Hi. Hi.")은 drop_repeats가 지우지 않음 (PR #15). compression_ratio_threshold=2.4에 맡김. 실제 녹음으로 확인 필요
+- 실제 오디오로 STT를 한 번도 돌려보지 않음. ffmpeg 미설치
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
