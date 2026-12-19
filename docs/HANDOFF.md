@@ -2,6 +2,8 @@
 
 ## 목표
 수업 내용 녹음 → 녹취록 → 강의노트 → 시험·복습용 정리본. 우선 개인용.
+- 차별점: 시중 강의 정리 앱과 달리 정리하는 노력을 최대한 자동화한다. 설계 기준은 "사람이 손대는 단계를 줄이는가"
+  - 최종 모습: 녹음을 data/<과목>/audio/에 넣고 명령 하나 → 노트 완성. 용어집처럼 사람이 미리 써야 하는 입력은 없앤다
 
 ## 확정된 결정
 - STT: 맥 로컬 Whisper (mlx-whisper, large-v3-turbo), language="en" 고정
@@ -10,6 +12,9 @@
 - 환각 대책: 반복 문장 제거(cleanup.py), condition_on_previous_text=False. VAD는 필요해지면 추가
 - 노트 형식: 한국어 정리 + 핵심 용어는 영어 원문 병기, 영어 녹취록 원본 보관
 - 스택: 1단계 파이썬 스크립트로 파이프라인 검증 → 2단계 FastAPI + DB
+- LLM: Gemini 4 Hydrogen 유료 등급 (`notes/llm.py`의 MODEL)
+  - 이유: 유료 등급은 보낸 내용이 모델 개선에 쓰이지 않음. 실제 테스트에서 오인식 8개 교정, 지어낸 내용 없음. 강의 1개 약 $0.10
+  - 바꿀 때는 `notes/llm.py`의 generate 함수만 수정. 같은 가격의 Gemini Helium이 벤치마크는 더 높아서 품질 문제 시 1순위 후보
 - 개발 방식: GitHub flow, 리드(Claude) + 워커(agy, 기본 1개 최대 2개), 머지는 사용자가 결정
 - 코드 주석 금지(docstring은 한 줄까지)
   - 이유: 에이전트가 기존 주석을 읽고 흉내 내며 군더더기 코드를 찍어낸다(사용자 경험). "왜"는 PR 설명과 이 문서에 남긴다
@@ -39,20 +44,27 @@
 - [x] chore/ci-guard (PR #13): 자동 머지 조건에서 `.github/` 변경 제외, 머지 시 `--delete-branch`
 - [x] refactor/simplify-stt (PR #15): drop_repeats는 dict만, base.py는 docstring만, local_mlx.transcribe(audio_path, glossary_path=None)
 - [x] feat/cli-transcribe (PR #16): `python -m lecture_ai.cli transcribe <과목> <오디오>` → data/<과목>/transcripts/<stem>.json, 이미 있으면 FileExistsError
-- [ ] feat/make-notes (LLM 제공자 미정)
+- [ ] feat/make-notes (PR #18 리뷰 중): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
+- [ ] chore/package-install: `pip install -e .`로 PYTHONPATH 없이 실행
 - [ ] feat/exam-pack
 
 ## 다음 작업
-1. 실제 녹음으로 STT 실행 (사용자): `brew install ffmpeg` 후 cli transcribe, 녹취록 품질 확인
-2. feat/make-notes: LLM 제공자 결정 후 착수
-3. feat/exam-pack
+1. PR #18 머지 (사용자, 퀴즈 후)
+2. chore/package-install 머지 후 메인 저장소에서 `.venv/bin/pip install -e .` 한 번 실행
+3. feat/exam-pack: 노트 여러 개 → 시험공부 파일 (#18 머지 후 착수, llm.py와 cli.py를 공유하므로)
+4. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
 
 ## 알려진 문제 (뼈대 완성 후 처리)
 - 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
   - 처음 듣는 수업은 용어집을 미리 쓸 수 없다
   - 후보: 노트 생성(LLM) 단계에서 data/<과목>/materials/ 강의자료로 용어 교정
 - 한 세그먼트 안의 반복 문장("Hi. Hi. Hi.")은 drop_repeats가 지우지 않음 (PR #15). compression_ratio_threshold=2.4에 맡김. 실제 녹음으로 확인 필요
-- 실제 오디오로 STT를 한 번도 돌려보지 않음. ffmpeg 미설치
+- `python -m lecture_ai.cli`가 PYTHONPATH=src 없이 실패함 (pyproject의 pythonpath는 pytest 전용). chore/package-install로 해결 중
+- STT 오인식 (2026-12-19 실제 녹음 19.5분 테스트): "agents"→"Asians", 인명 철자(Storey, Willison, Geoffrey). 노트 단계에서 대부분 교정됨. Geoffrey처럼 소리로 구분 불가한 것은 강의자료가 있어야 교정 가능
+- STT 끝부분 무음 구간에 "you" 환각 1건. no_speech_prob이 0.00이라 그 값으로는 못 거름
+- 노트: 한 문장에 영어 병기가 중복되는 곳 있음, 20분 발표에 12KB로 분량이 많은 편. 지시문(notes/prompts/notes.md)으로 조정
+- 노트: Gemini가 응답을 거부해 response.text가 비면 처리하지 않음 (PR #18)
+- 강의자료 PDF를 넣은 노트 생성은 아직 시험 안 함
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
