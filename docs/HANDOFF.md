@@ -15,7 +15,8 @@
 - LLM: Gemini 4 Hydrogen 유료 등급 (`notes/llm.py`의 MODEL)
   - 이유: 유료 등급은 보낸 내용이 모델 개선에 쓰이지 않음. 실제 테스트에서 오인식 8개 교정, 지어낸 내용 없음. 강의 1개 약 $0.10
   - 바꿀 때는 `notes/llm.py`의 generate 함수만 수정. 같은 가격의 Gemini Helium이 벤치마크는 더 높아서 품질 문제 시 1순위 후보
-- 개발 방식: GitHub flow, 리드(Claude) + 워커(agy, 기본 1개 최대 2개), 머지는 사용자가 결정
+- 개발 방식: GitHub flow, 리드(Claude) + 워커(agy, 개수 제한 없음), 머지는 사용자가 결정
+  - 이유: 독립 작업을 한 번에 끝내기 위해 2개 제한을 없앴다(2026-12-20). 같은 파일을 건드리는 작업은 여전히 동시에 돌리지 않는다
 - 코드 주석 금지(docstring은 한 줄까지)
   - 이유: 에이전트가 기존 주석을 읽고 흉내 내며 군더더기 코드를 찍어낸다(사용자 경험). "왜"는 PR 설명과 이 문서에 남긴다
 - 자동 머지: `docs/`, `chore/` PR 중 `src/` 변경이 없으면 CI 통과 시 자동 머지 (`.github/workflows/ci.yml`)
@@ -46,11 +47,14 @@
 - [x] feat/cli-transcribe (PR #16): `python -m lecture_ai.cli transcribe <과목> <오디오>` → data/<과목>/transcripts/<stem>.json, 이미 있으면 FileExistsError
 - [x] feat/make-notes (PR #18): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
 - [x] chore/package-install (PR #20): `pip install -e .`로 PYTHONPATH 없이 실행. 메인 .venv에 설치 완료
-- [ ] feat/exam-pack
+- [ ] feat/exam-pack (워커 진행 중): `cli exam <과목>` → data/<과목>/exam.md
+- [ ] feat/llm-empty-response (워커 진행 중): Gemini 빈 응답이면 RuntimeError
+- [ ] feat/process (워커 진행 중): pipeline.process_course, CLI 연결은 exam-pack 머지 후
 
 ## 다음 작업
-1. feat/exam-pack: 노트 여러 개 → 시험공부 파일. 착수 전 시그니처와 테스트 케이스 승인
-2. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
+1. feat/exam-pack, feat/llm-empty-response, feat/process PR 리뷰와 머지
+2. `cli process` 연결 (exam-pack 머지 후). 순환 import를 피하려고 transcribe_course를 stt/ 쪽으로 옮기는 것 검토
+3. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
 
 ## 알려진 문제 (뼈대 완성 후 처리)
 - 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
