@@ -16,4 +16,6 @@ def generate(prompt: str, documents: list[Path]) -> str:
     ]
     contents.append(prompt)
     response = client.models.generate_content(model=MODEL, contents=contents)
+    if not response.text:
+        raise RuntimeError("Gemini가 빈 응답을 반환했습니다.")
     return response.text
