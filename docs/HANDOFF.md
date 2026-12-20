@@ -44,22 +44,19 @@
 - [x] chore/ci-guard (PR #13): 자동 머지 조건에서 `.github/` 변경 제외, 머지 시 `--delete-branch`
 - [x] refactor/simplify-stt (PR #15): drop_repeats는 dict만, base.py는 docstring만, local_mlx.transcribe(audio_path, glossary_path=None)
 - [x] feat/cli-transcribe (PR #16): `python -m lecture_ai.cli transcribe <과목> <오디오>` → data/<과목>/transcripts/<stem>.json, 이미 있으면 FileExistsError
-- [ ] feat/make-notes (PR #18 리뷰 중): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
-- [ ] chore/package-install: `pip install -e .`로 PYTHONPATH 없이 실행
+- [x] feat/make-notes (PR #18): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
+- [x] chore/package-install (PR #20): `pip install -e .`로 PYTHONPATH 없이 실행. 메인 .venv에 설치 완료
 - [ ] feat/exam-pack
 
 ## 다음 작업
-1. PR #18 머지 (사용자, 퀴즈 후)
-2. chore/package-install 머지 후 메인 저장소에서 `.venv/bin/pip install -e .` 한 번 실행
-3. feat/exam-pack: 노트 여러 개 → 시험공부 파일 (#18 머지 후 착수, llm.py와 cli.py를 공유하므로)
-4. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
+1. feat/exam-pack: 노트 여러 개 → 시험공부 파일. 착수 전 시그니처와 테스트 케이스 승인
+2. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
 
 ## 알려진 문제 (뼈대 완성 후 처리)
 - 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
   - 처음 듣는 수업은 용어집을 미리 쓸 수 없다
   - 후보: 노트 생성(LLM) 단계에서 data/<과목>/materials/ 강의자료로 용어 교정
 - 한 세그먼트 안의 반복 문장("Hi. Hi. Hi.")은 drop_repeats가 지우지 않음 (PR #15). compression_ratio_threshold=2.4에 맡김. 실제 녹음으로 확인 필요
-- `python -m lecture_ai.cli`가 PYTHONPATH=src 없이 실패함 (pyproject의 pythonpath는 pytest 전용). chore/package-install로 해결 중
 - STT 오인식 (2026-12-19 실제 녹음 19.5분 테스트): "agents"→"Asians", 인명 철자(Storey, Willison, Geoffrey). 노트 단계에서 대부분 교정됨. Geoffrey처럼 소리로 구분 불가한 것은 강의자료가 있어야 교정 가능
 - STT 끝부분 무음 구간에 "you" 환각 1건. no_speech_prob이 0.00이라 그 값으로는 못 거름
 - 노트: 한 문장에 영어 병기가 중복되는 곳 있음, 20분 발표에 12KB로 분량이 많은 편. 지시문(notes/prompts/notes.md)으로 조정
