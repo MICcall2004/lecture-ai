@@ -21,7 +21,7 @@
   - 이유: 독립 작업을 한 번에 끝내기 위해 2개 제한을 없앴다(2026-12-20). 같은 파일을 건드리는 작업은 여전히 동시에 돌리지 않는다
 - 코드 주석 금지(docstring은 한 줄까지)
   - 이유: 에이전트가 기존 주석을 읽고 흉내 내며 군더더기 코드를 찍어낸다(사용자 경험). "왜"는 PR 설명과 이 문서에 남긴다
-- 자동 머지: `docs/`, `chore/` PR 중 `src/` 변경이 없으면 CI 통과 시 자동 머지 (`.github/workflows/ci.yml`)
+- 자동 머지: `docs/`, `chore/` PR 중 `src/`, `web/`, `.github/` 변경이 없으면 CI 통과 시 자동 머지 (`.github/workflows/ci.yml`)
   - 이유: 코드 로직이 없는 PR까지 매번 확인하는 부담을 줄인다. 코드 PR은 이해 확인 후 사용자가 머지
 - 머지된 브랜치 자동 삭제: 원격은 GitHub 설정, 로컬(worktree, 브랜치)은 리드가 머지 확인 후 정리
   - 이유: 머지된 worktree가 남으면 옛 코드를 실수로 열거나 에이전트가 참고한다
@@ -77,11 +77,12 @@
 - [x] harness-template PR #3(ci.yml 빈칸을 YAML 주석으로 바꿔 push마다 뜨던 CI 실패 해결), PR #4(README에 Claude 워커, 브랜치 보호 주의)
 - [x] git 전역 이메일을 GitHub noreply 주소로 바꿈. 이미 공개된 개인 이메일 커밋 18개는 그대로 두기로 함(2026-12-21)
 - [x] 뼈대 완성 (2026-12-21): 19.5분 실제 녹음으로 `cli process`(134초, 녹취록 444구간, 노트 11KB) → `cli exam`(22초, 16KB) 성공. 노트 첫 줄이 이미 `# <내용 요약 제목>`으로 나옴. 확인용 data/e2e는 삭제
-- [x] docs/web-rules: AGENTS.md에 `web/` 구조와 웹 규칙, 자동 머지 조건에 `web/` 추가
+- [x] docs/web-rules (PR #33): AGENTS.md에 `web/` 구조와 웹 규칙, 자동 머지 규칙 문서에 `web/` 추가(CI 반영은 `chore/ci-web`)
 
 ## 다음 작업
-1. 웹 0단계 마무리: `chore/ci-web`(CI에 `npm test`, 자동 머지 제외에 `web/`) 사용자 직접 머지
+1. 웹 0단계 마무리: `chore/ci-web`(PR #34) 사용자 직접 머지. `web/`를 건드리는 PR보다 반드시 먼저 머지한다(그 전에는 CI가 `web/` 변경을 자동 머지에서 빼지 않는다)
 2. 웹 1단계부터 `docs/WEB_PLAN.md`의 PR 순서대로 진행. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
+   - `chore/web-scaffold` 설계 때 npm 패키지 목록(eslint 포함 여부, 글꼴 패키지 등)을 사용자 승인받아 `docs/WEB_PLAN.md`에 적는다. 그 전에는 AGENTS.md의 의존성 규칙 때문에 뼈대 워커가 멈춘다
 3. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
 
 ## 알려진 문제
@@ -93,6 +94,7 @@
 - STT 끝부분 무음 구간에 "you" 같은 짧은 환각 (12-19 1건, 12-21 재실행 2건). no_speech_prob이 0.00이라 그 값으로는 못 거름
 - 노트: 한 문장에 영어 병기가 중복되는 곳 있음, 20분 발표에 12KB로 분량이 많은 편. 지시문(notes/prompts/notes.md)으로 조정
 - 강의자료 PDF를 넣은 노트 생성은 아직 시험 안 함
+- CI 자동 머지 검사 구멍 (PR #34 검수): `git diff --name-only`가 비ASCII 경로를 따옴표로 감싸 `^(src|web|\.github)/`를 빠져나가고, 기본 rename 감지 때문에 `src/` 파일을 다른 폴더로 옮기면 새 경로만 잡혀 자동 머지된다. 혼자 쓰는 저장소라 두기로 함(2026-12-21). 고칠 때는 `git -c core.quotePath=false diff --no-renames --name-only`
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
