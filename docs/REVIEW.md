@@ -4,9 +4,10 @@
 
 ## 실행 (리드)
 ```bash
-hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude --disallowedTools "Edit,Write,NotebookEdit" "<지시>"
+hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude "<지시>" --disallowedTools "Edit,Write,NotebookEdit" --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment <PR번호>:*),Bash(hc send <리드ID>:*)"
 ```
-지시에 넣는 것: PR 번호, 승인된 함수 시그니처와 테스트 케이스, 수정 가능했던 파일 범위, "`docs/REVIEW.md`를 읽고 따른다".
+지시에 넣는 것: PR 번호, 리드 터미널 ID, 승인된 함수 시그니처와 테스트 케이스, 수정 가능했던 파일 범위, "`docs/REVIEW.md`를 읽고 따른다".
+지시는 `claude` 바로 뒤에 둔다. 옵션 뒤에 두면 `--disallowedTools`의 값으로 읽혀 지시가 사라진다.
 
 ## 검수 워커 규칙
 - 읽기 전용이다. 파일 수정, 커밋, 푸시, 머지, 브랜치 삭제를 하지 않는다.
@@ -29,7 +30,7 @@ hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude --disallo
   - 첫 줄은 `검수: 통과` 또는 `검수: 되돌림`
   - 그 아래 문제마다 한 줄: `- 파일:줄 — 문제. 고칠 방법.`
   - 칭찬, 요약, 스타일 취향은 쓰지 않는다.
-- 리드에게 한 줄로 보고한다: `hc send $HC_TERMINAL_ID "review-<번호>: 통과"` 또는 `"review-<번호>: 되돌림 <문제 수>건"`
+- 리드에게 한 줄로 보고한다: `hc send <리드ID> "review-<번호>: 통과"` 또는 `"review-<번호>: 되돌림 <문제 수>건"`
 
 ## 되돌림 처리 (리드)
 - 작성 워커에게 검수 코멘트대로 수정을 1번만 지시하고, 수정이 끝나면 같은 검수 워커에게 재검수를 맡긴다.

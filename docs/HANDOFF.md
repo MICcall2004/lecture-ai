@@ -32,6 +32,10 @@
 - 검수 워커: 작성 워커의 PR마다 읽기 전용 claude 워커가 `docs/REVIEW.md` 체크리스트로 검수하고, PR 코멘트로 `통과`/`되돌림`을 판정한다(2026-12-21)
   - 이유: 리드 혼자 PR을 차례로 검토하면 병목이 되고 리드 컨텍스트가 diff로 찬다. 작성(agy, Gemini)과 검수(Claude)의 모델을 나눠 같은 실수를 함께 놓칠 가능성을 줄인다
   - 되돌림은 1번만 한다. 작성과 검수가 끝없이 주고받는 것을 막는다. 검수 통과가 사용자 이해 확인(퀴즈)을 대신하지 않는다
+- agy 워커 승인: `--settings`로 worktree 신뢰, `hc send <리드ID>`, 자기 브랜치 push, `feat/`·`refactor/`의 `gh pr create`만 미리 허용한다(2026-12-21)
+  - 이유: 워커당 승인 창이 3~4번 떠서 리드가 막혔다. AI가 대신 누르는 승인 워커는 안전장치를 약하게 하고 판단이 흔들려서 택하지 않았다. 정해진 허용 목록은 매번 같게 동작한다
+  - `docs/`, `chore/` PR 생성은 허용하지 않는다. 자동 머지 전에 리드가 diff를 확인하는 자리다
+- 워커 보고는 리드 터미널 ID를 값으로 적는다. 워커 안의 `$HC_TERMINAL_ID`는 워커 자신이다(2026-12-21)
 - 뼈대 먼저: 파이프라인(STT → 노트 → 시험자료)을 끝까지 한 번 돌게 만든 뒤 품질 문제를 고친다
   - 이유: 전체가 돌아야 어느 단계의 문제가 결과에 가장 큰지 알 수 있다
 - 알려진 문제는 이 문서의 "알려진 문제" 섹션에 기록한다
@@ -74,9 +78,9 @@
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
 - 워커 실행: Herdr.app(GUI)에서는 `herdr`가 아니라 `hc`(herdr-core CLI)를 쓴다. 사용법은 `hc --skill`.
-  - 실행: `hc run --bg --name <이름> --cwd <worktree> env PATH=<메인 .venv/bin>:$PATH agy -i "<지시>"`
+  - 실행: CLAUDE.md 2번의 명령에서 `agy` 앞에 `env PATH=<메인 .venv/bin>:$PATH`를 붙인다
   - 확인/지시/대기: `hc ls`, `hc read <이름>`, `hc send <이름> "..."`, `hc keys <이름> enter`, `hc wait --children all`
-  - agy는 새 폴더 신뢰 확인, `gh pr create`, `hc send` 실행 때 승인 창을 띄운다
+  - agy는 `--settings`로 허용하지 않은 명령(예: `docs/`, `chore/` PR의 `gh pr create`)에서 승인 창을 띄운다
   - `herdr` CLI와 HERDR_ENV는 herdr TUI 전용이다
 - worktree에는 .venv가 없다. 메인 저장소의 .venv를 PATH에 넣어 실행한다.
 - 훅은 python3 기준. claude/agy는 .venv 활성화한 터미널에서 실행

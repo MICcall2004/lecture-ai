@@ -5,7 +5,12 @@
 
 1. 사용자 요청을 독립적인 작업으로 나눈다. 작업끼리 같은 파일을 건드리지 않게 나눈다.
 2. 작업마다 `feat/<이름>` 브랜치의 git worktree를 만들고, `hc`(Herdr.app)로 그 폴더에서 agy 워커를 실행한다.
-   워커는 `hc send $HC_TERMINAL_ID`로 리드에게 보고한다.
+   워커 안의 `$HC_TERMINAL_ID`는 워커 자신을 가리킨다. 지시에 리드 터미널 ID(리드에서 `echo $HC_TERMINAL_ID`한 값)를 그대로 적고, 워커는 `hc send <리드ID>`로 보고한다.
+   승인 창을 줄이려고 `--settings`로 그 worktree의 신뢰와 안전한 명령만 미리 허용한다. 이 실행에만 적용되고 전역 설정에는 저장되지 않는다.
+   ```bash
+   hc run --bg --name <이름> --cwd <worktree> agy --settings '{"trustedWorkspaces":["<worktree>"],"permissions":{"allow":["command(hc send <리드ID>)","command(git push -u origin <브랜치>)","command(gh pr create)"]}}' -i "<지시>"
+   ```
+   `command(gh pr create)`는 `feat/`, `refactor/` 워커에만 넣는다. `docs/`, `chore/` PR은 CI 통과 시 자동 머지되므로 리드가 diff를 확인하고 직접 승인한다.
 3. 워커 지시에는 반드시 넣는다: 수정 가능한 파일 범위, 완료 조건(pytest 통과),
    완료 후 브랜치 푸시와 PR 생성, 리드에게 보고.
 4. 워커가 PR을 보고하면 `docs/REVIEW.md`대로 PR마다 검수 워커(읽기 전용 claude)를 실행한다.
