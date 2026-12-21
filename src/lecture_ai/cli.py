@@ -24,7 +24,14 @@ def main(argv: list[str] | None = None) -> int:
     exam_parser = subparsers.add_parser("exam")
     exam_parser.add_argument("course")
 
+    process_parser = subparsers.add_parser("process")
+    process_parser.add_argument("course")
+
     args = parser.parse_args(argv)
+    if args.command == "process":
+        for note_path in pipeline.process_course(args.course):
+            print(note_path)
+        return 0
     if args.command == "transcribe":
         output_path = pipeline.transcribe_course(args.course, args.audio_path)
     elif args.command == "notes":

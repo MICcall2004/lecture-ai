@@ -58,3 +58,51 @@ def test_main_exam_calls_make_exam_pack(
 
     assert exit_code == 0
     assert recorded == ["eng"]
+
+
+def test_main_process_calls_process_course(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    recorded: list[str] = []
+
+    def fake_process_course(course: str) -> list[Path]:
+        recorded.append(course)
+        return [tmp_path / "lec1.md"]
+
+    monkeypatch.setattr(pipeline, "process_course", fake_process_course)
+
+    exit_code = cli.main(["process", "eng"])
+
+    assert exit_code == 0
+    assert recorded == ["eng"]
+
+
+def test_main_process_prints_each_note_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+):
+    def fake_process_course(course: str) -> list[Path]:
+        return [tmp_path / "a.md", tmp_path / "b.md"]
+
+    monkeypatch.setattr(pipeline, "process_course", fake_process_course)
+
+    exit_code = cli.main(["process", "eng"])
+
+    assert exit_code == 0
+    assert capsys.readouterr().out == f"{tmp_path / 'a.md'}\n{tmp_path / 'b.md'}\n"
+
+
+def test_main_process_prints_nothing_when_no_new_notes(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+):
+    def fake_process_course(course: str) -> list[Path]:
+        return []
+
+    monkeypatch.setattr(pipeline, "process_course", fake_process_course)
+
+    exit_code = cli.main(["process", "eng"])
+
+    assert exit_code == 0
+    assert capsys.readouterr().out == ""
