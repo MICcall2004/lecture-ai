@@ -18,7 +18,7 @@ hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude "<지시>
 1. 시그니처와 테스트 케이스가 승인된 설계와 같은가
 2. 요청하지 않은 추상화(Protocol, overload, 옵션, 확장 포인트)가 있는가
 3. 코드 주석(`#`)이 있는가, docstring이 두 줄 이상인가
-4. 테스트를 뺀 추가 줄이 150줄을 넘는가: `gh pr view <번호> --json files --jq '[.files[] | select(.path | startswith("tests/") | not) | .additions] | add'`
+4. 테스트(`tests/`, `*.test.ts(x)`)와 `package-lock.json`을 뺀 추가 줄이 150줄을 넘는가: `gh pr view <번호> --json files --jq '[.files[] | select(((.path | startswith("tests/")) or (.path | endswith("package-lock.json")) or (.path | test("\\.test\\.tsx?$"))) | not) | .additions] | add'`
 5. 지정 범위 밖 파일을 건드렸는가
 6. 쓸모없는 테스트가 있는가: 항상 통과하는 테스트, 구현을 그대로 베낀 기대값, mock 호출만 확인하는 테스트
 7. 더 단순한 방법이 있는데 복잡하게 만들었는가

@@ -52,6 +52,16 @@
   - 이유: 의존성이 늘면 이해해야 할 코드와 보안 위험이 함께 늘어난다
 - CI의 `npm test`는 기존 `test` 잡 안에 넣고, `web/package.json`이 없으면 건너뛴다(2026-12-21)
   - 이유: 브랜치 보호의 필수 검사 `test`를 바꾸지 않아도 웹 테스트가 필수가 된다
+- PR 150줄 제한은 테스트와 `package-lock.json`을 빼고 센다(2026-12-22)
+  - 이유: lock 파일은 npm이 자동으로 쓰는 설치 기록이라 사람이 검토할 코드가 아니다. 패키지 하나만 추가해도 수백 줄이 바뀐다
+- eslint를 넣지 않는다(2026-12-21)
+  - 이유: 의존성 6개와 설정 파일을 줄인다. 타입은 build의 tsc가, React 실수는 검수 워커가 본다
+- `jobs.set_status`는 상태 값을 검사하지 않는다(2026-12-21)
+  - 이유: 부르는 곳이 백그라운드 일꾼과 다시 시도 API 2곳뿐이다
+- 개발용 프록시(`/api` → `http://127.0.0.1:8000`)를 뼈대의 `web/vite.config.ts`에 미리 넣었다(2026-12-21)
+  - 이유: 나중 화면 PR들이 같은 설정 파일을 건드리지 않게 한다. `npm run dev`에서만 동작한다
+- 작업 기록장은 `data/jobs.db` 파일이다. 과목 목록은 `data/`의 폴더만 센다(2026-12-21)
+  - 이유: 파일까지 세면 `jobs.db`가 과목처럼 보인다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -78,11 +88,16 @@
 - [x] git 전역 이메일을 GitHub noreply 주소로 바꿈. 이미 공개된 개인 이메일 커밋 18개는 그대로 두기로 함(2026-12-21)
 - [x] 뼈대 완성 (2026-12-21): 19.5분 실제 녹음으로 `cli process`(134초, 녹취록 444구간, 노트 11KB) → `cli exam`(22초, 16KB) 성공. 노트 첫 줄이 이미 `# <내용 요약 제목>`으로 나옴. 확인용 data/e2e는 삭제
 - [x] docs/web-rules (PR #33): AGENTS.md에 `web/` 구조와 웹 규칙, 자동 머지 규칙 문서에 `web/` 추가(CI 반영은 `chore/ci-web`)
+- [x] chore/ci-web (PR #34): CI에 `npm test`(web/package.json 있을 때만), 자동 머지 제외에 `web/`. PR #38에서 처음 실제 동작 확인
+- [x] docs/web-rules-fix (PR #35): #33 검수 반영, CI 자동 머지 구멍 기록
+- [x] feat/note-title (PR #36): 노트 지시문에 첫 줄 `# 제목`, `notes.generate.note_title(markdown) -> str | None`
+- [x] feat/jobs-db (PR #37): `jobs.py`의 add_job, set_status, next_queued, list_jobs. 호출마다 SQLite 연결을 열고 닫음
+- [x] chore/web-scaffold (PR #38): `web/` Vite + React + TS + Vitest, 글꼴, paper-ink 색 변수, 개발 프록시. eslint 없음
+- [x] docs/handoff-stage1: 웹 1단계 기록, 줄 수 규칙에서 package-lock.json 제외
 
 ## 다음 작업
-1. 웹 0단계 마무리: `chore/ci-web`(PR #34) 사용자 직접 머지. `web/`를 건드리는 PR보다 반드시 먼저 머지한다(그 전에는 CI가 `web/` 변경을 자동 머지에서 빼지 않는다)
-2. 웹 1단계부터 `docs/WEB_PLAN.md`의 PR 순서대로 진행. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
-   - `chore/web-scaffold` 설계 때 npm 패키지 목록(eslint 포함 여부, 글꼴 패키지 등)을 사용자 승인받아 `docs/WEB_PLAN.md`에 적는다. 그 전에는 AGENTS.md의 의존성 규칙 때문에 뼈대 워커가 멈춘다
+1. 웹 2단계: `feat/api-courses`(`cli serve` 포함, `data/`의 폴더만 과목으로), `feat/job-worker`. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
+2. 그다음 `docs/WEB_PLAN.md`의 PR 순서대로 3단계부터 진행
 3. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
 
 ## 알려진 문제
