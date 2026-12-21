@@ -29,6 +29,9 @@
 - 핵심 원칙: 인지부채 최소화. 머지되는 코드는 사용자가 전부 설명할 수 있어야 한다
   - 이유: AI가 쓴 코드를 이해하지 못한 채 쌓으면 나중에 고치거나 확장할 수 없다
   - 방법: 설계(시그니처+테스트) 사용자 승인 → 150줄 이하 PR → 이해 확인 질문 후 머지 (CLAUDE.md 10~13)
+- 검수 워커: 작성 워커의 PR마다 읽기 전용 claude 워커가 `docs/REVIEW.md` 체크리스트로 검수하고, PR 코멘트로 `통과`/`되돌림`을 판정한다(2026-12-21)
+  - 이유: 리드 혼자 PR을 차례로 검토하면 병목이 되고 리드 컨텍스트가 diff로 찬다. 작성(agy, Gemini)과 검수(Claude)의 모델을 나눠 같은 실수를 함께 놓칠 가능성을 줄인다
+  - 되돌림은 1번만 한다. 작성과 검수가 끝없이 주고받는 것을 막는다. 검수 통과가 사용자 이해 확인(퀴즈)을 대신하지 않는다
 - 뼈대 먼저: 파이프라인(STT → 노트 → 시험자료)을 끝까지 한 번 돌게 만든 뒤 품질 문제를 고친다
   - 이유: 전체가 돌아야 어느 단계의 문제가 결과에 가장 큰지 알 수 있다
 - 알려진 문제는 이 문서의 "알려진 문제" 섹션에 기록한다
@@ -47,12 +50,13 @@
 - [x] feat/cli-transcribe (PR #16): `python -m lecture_ai.cli transcribe <과목> <오디오>` → data/<과목>/transcripts/<stem>.json, 이미 있으면 FileExistsError
 - [x] feat/make-notes (PR #18): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
 - [x] chore/package-install (PR #20): `pip install -e .`로 PYTHONPATH 없이 실행. 메인 .venv에 설치 완료
-- [ ] feat/exam-pack (워커 진행 중): `cli exam <과목>` → data/<과목>/exam.md
-- [ ] feat/llm-empty-response (워커 진행 중): Gemini 빈 응답이면 RuntimeError
-- [ ] feat/process (워커 진행 중): pipeline.process_course, CLI 연결은 exam-pack 머지 후
+- [x] feat/exam-pack (PR #23): `cli exam <과목>` → data/<과목>/exam.md
+- [ ] feat/llm-empty-response (PR #24, 리뷰 대기): Gemini 빈 응답이면 RuntimeError
+- [ ] feat/process (PR #25, 리뷰 대기): pipeline.process_course, CLI 연결은 아직
+- [x] docs/review-worker: 검수 워커 도입 (`docs/REVIEW.md`)
 
 ## 다음 작업
-1. feat/exam-pack, feat/llm-empty-response, feat/process PR 리뷰와 머지
+1. PR #24, #25에 검수 워커를 처음 적용하고 리뷰와 머지
 2. `cli process` 연결 (exam-pack 머지 후). 순환 import를 피하려고 transcribe_course를 stt/ 쪽으로 옮기는 것 검토
 3. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
 
