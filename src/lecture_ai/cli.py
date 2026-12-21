@@ -27,7 +27,15 @@ def main(argv: list[str] | None = None) -> int:
     process_parser = subparsers.add_parser("process")
     process_parser.add_argument("course")
 
+    subparsers.add_parser("serve")
+
     args = parser.parse_args(argv)
+    if args.command == "serve":
+        import uvicorn
+        from lecture_ai import api
+
+        uvicorn.run(api.create_app(), host="127.0.0.1", port=8000)
+        return 0
     if args.command == "process":
         for note_path in pipeline.process_course(args.course):
             print(note_path)

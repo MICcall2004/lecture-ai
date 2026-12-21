@@ -1,3 +1,6 @@
 mlx-whisper
 pytest
 google-genai
+fastapi
+uvicorn
+httpx
