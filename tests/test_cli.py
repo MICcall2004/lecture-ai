@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from lecture_ai import cli
+from lecture_ai.exam import pack
 from lecture_ai.notes import generate
 from lecture_ai.stt import local_mlx
 
@@ -140,3 +141,20 @@ def test_main_notes_calls_make_notes(
 
     assert exit_code == 0
     assert recorded == [("eng", "test")]
+
+
+def test_main_exam_calls_make_exam_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    recorded: list[str] = []
+
+    def fake_make_exam_pack(course: str) -> Path:
+        recorded.append(course)
+        return tmp_path / "exam.md"
+
+    monkeypatch.setattr(pack, "make_exam_pack", fake_make_exam_pack)
+
+    exit_code = cli.main(["exam", "eng"])
+
+    assert exit_code == 0
+    assert recorded == ["eng"]
