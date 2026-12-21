@@ -25,3 +25,15 @@ def make_notes(course: str, name: str, data_dir: Path = DEFAULT_DATA_DIR) -> Pat
     note = llm.generate(prompt, documents)
     output_path.write_text(note, encoding="utf-8")
     return output_path
+
+
+def note_title(markdown: str) -> str | None:
+    """노트의 첫 번째 비어 있지 않은 줄이 `# 제목`이면 제목을, 아니면 None을 반환한다."""
+    for line in markdown.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("# "):
+            return stripped[2:].strip()
+        return None
+    return None
