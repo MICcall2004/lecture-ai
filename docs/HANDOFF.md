@@ -46,6 +46,12 @@
   - 이유: 전체가 돌아야 어느 단계의 문제가 결과에 가장 큰지 알 수 있다
 - 알려진 문제는 이 문서의 "알려진 문제" 섹션에 기록한다
   - 이유: 리드가 세션 시작 때 반드시 읽는 문서라 잊히지 않는다. 많아지면 GitHub Issues로 옮긴다
+- `web/` 변경 PR은 자동 머지하지 않는다. 뼈대는 `chore/web-scaffold`로 두고 사용자가 머지하며, `web/src/` 로직은 `feat/`·`refactor/`로 한다(2026-12-21)
+  - 이유: 화면 코드도 사용자가 설명할 수 있어야 한다. 뼈대는 Vite 기본 파일이라 설계 승인과 퀴즈까지는 필요 없다
+- npm 의존성은 `docs/WEB_PLAN.md`에 적힌 것만 쓴다(2026-12-21)
+  - 이유: 의존성이 늘면 이해해야 할 코드와 보안 위험이 함께 늘어난다
+- CI의 `npm test`는 기존 `test` 잡 안에 넣고, `web/package.json`이 없으면 건너뛴다(2026-12-21)
+  - 이유: 브랜치 보호의 필수 검사 `test`를 바꾸지 않아도 웹 테스트가 필수가 된다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -67,10 +73,14 @@
 - [x] docs/worker-settings (PR #27): agy 워커를 `--settings`로 실행, 리드 ID로 보고
 - [x] refactor/move-transcribe-course (PR #28): transcribe_course를 pipeline.py로 옮겨 순환 import 제거
 - [x] feat/cli-process (PR #29): `python -m lecture_ai.cli process <과목>` → 새 녹음을 노트까지, 새 노트 경로를 한 줄씩 출력
+- [x] docs: README에 사용법, 개발 방식, 진행 상황 (PR #32)
+- [x] harness-template PR #3(ci.yml 빈칸을 YAML 주석으로 바꿔 push마다 뜨던 CI 실패 해결), PR #4(README에 Claude 워커, 브랜치 보호 주의)
+- [x] git 전역 이메일을 GitHub noreply 주소로 바꿈. 이미 공개된 개인 이메일 커밋 18개는 그대로 두기로 함(2026-12-21)
 - [x] 뼈대 완성 (2026-12-21): 19.5분 실제 녹음으로 `cli process`(134초, 녹취록 444구간, 노트 11KB) → `cli exam`(22초, 16KB) 성공. 노트 첫 줄이 이미 `# <내용 요약 제목>`으로 나옴. 확인용 data/e2e는 삭제
+- [x] docs/web-rules: AGENTS.md에 `web/` 구조와 웹 규칙, 자동 머지 조건에 `web/` 추가
 
 ## 다음 작업
-1. 웹 0단계: `chore/ci-web`(CI에 `npm test`, 자동 머지 제외에 `web/`, `.github/` 변경이라 직접 머지)와 `AGENTS.md`에 `web/` 구조와 가벼운 TS 규칙 추가
+1. 웹 0단계 마무리: `chore/ci-web`(CI에 `npm test`, 자동 머지 제외에 `web/`) 사용자 직접 머지
 2. 웹 1단계부터 `docs/WEB_PLAN.md`의 PR 순서대로 진행. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
 3. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
 
@@ -93,3 +103,9 @@
   - `herdr` CLI와 HERDR_ENV는 herdr TUI 전용이다
 - worktree에는 .venv가 없다. 메인 저장소의 .venv를 PATH에 넣어 실행한다.
 - 훅은 python3 기준. claude/agy는 .venv 활성화한 터미널에서 실행
+- 워커 운영 함정 (2026-12-21에 실제로 겪음)
+  - 워커가 돌 때 리드가 질문 창(AskUserQuestion)을 띄워 두면 워커의 `hc send` 보고가 `blocked (question)`로 실패하고 다시 오지 않는다. 질문은 워커가 끝난 뒤에 한다
+  - agy 시작 직후의 `blocked (auth)` 알림은 `--settings`로 신뢰를 넘겼으면 오탐이다. `hc read`로 화면만 확인한다
+  - 워커가 명령을 `&&`로 이으면 `--settings` 허용 목록과 안 맞아 승인 창이 뜬다. 지시서에 "명령은 하나씩 따로 실행한다"를 넣는다
+  - zsh에서 공백 든 변수를 따옴표 없이 `hc run`에 넣으면 워커가 조용히 시작되지 않는다. `env PATH=...`를 직접 적는다
+  - 실제 Gemini 호출은 `GEMINI_API_KEY`가 `~/.zshrc`에만 있어 `zsh -i -c '...'`로 실행한다. 키 값은 출력하지 않는다

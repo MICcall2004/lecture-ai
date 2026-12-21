@@ -68,7 +68,7 @@ docs/        # 인수인계(HANDOFF), 검수 기준(REVIEW), 웹 계획(WEB_PLAN
 - GitHub flow: 기능마다 브랜치와 PR. `main`은 브랜치 보호(PR과 `test` 통과 필수, 관리자 포함)
 - 리드(Claude Code)가 작업을 나누고, Herdr.app의 worktree마다 워커(agy 또는 Claude)가 구현
 - PR마다 읽기 전용 검수 워커가 `docs/REVIEW.md` 기준으로 검수. `feat/`·`refactor/` PR은 설명 페이지와 퀴즈로 이해를 확인한 뒤 사용자가 머지
-- `docs/`, `chore/` PR 중 `src/`와 `.github/`를 건드리지 않는 것은 CI 통과 시 자동 머지
+- `docs/`, `chore/` PR 중 `src/`, `web/`, `.github/`를 건드리지 않는 것은 CI 통과 시 자동 머지
 - 규칙은 `CLAUDE.md`(리드)와 `AGENTS.md`(워커), 진행 상황과 결정은 `docs/HANDOFF.md`
 
 ## 진행 상황
