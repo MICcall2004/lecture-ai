@@ -17,6 +17,18 @@ jobs:
           python-version: "3.11"
       - run: pip install pytest
       - run: python -m pytest -q
+      - if: hashFiles('web/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: hashFiles('web/package.json') != ''
+        run: npm ci
+        working-directory: web
+      - if: hashFiles('web/package.json') != ''
+        run: npm test
+        working-directory: web
 
   auto-merge:
     needs: test
@@ -33,8 +45,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           changed=$(git diff --name-only "origin/$BASE_REF...HEAD")
-          if printf '%s\n' "$changed" | grep -qE '^(src|\.github)/'; then
-            echo "Skipping auto-merge: changes under src/ or .github/ detected."
+          if printf '%s\n' "$changed" | grep -qE '^(src|web|\.github)/'; then
+            echo "Skipping auto-merge: changes under src/, web/ or .github/ detected."
             exit 0
           fi
           gh pr merge "$PR_NUMBER" --squash --delete-branch
