@@ -46,7 +46,7 @@
 | GET | /api/courses/{과목}/exams/{이름} | 시험자료 마크다운 |
 - 강의 상태: queued → transcribing → writing_notes → done | failed. 작업 기록 없는 기존 강의는 노트가 있으면 done
 
-## PR 순서 (각 테스트 제외 150줄 이하)
+## PR 순서 (각 테스트와 package-lock.json 제외 150줄 이하)
 0. docs/web-plan (이 문서, AGENTS.md에 web/ 구조와 TS 규칙), chore/ci-web (.github, 직접 머지)
 1. feat/note-title, feat/jobs-db, chore/web-scaffold
 2. feat/api-courses (cli serve 포함), feat/job-worker
