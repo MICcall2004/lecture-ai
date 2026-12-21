@@ -11,7 +11,9 @@
   - 나중에 친구들(윈도우)에게 공유할 때는 STT API 구현을 추가 (stt/base.py 인터페이스 유지)
 - 환각 대책: 반복 문장 제거(cleanup.py), condition_on_previous_text=False. VAD는 필요해지면 추가
 - 노트 형식: 한국어 정리 + 핵심 용어는 영어 원문 병기, 영어 녹취록 원본 보관
-- 스택: 1단계 파이썬 스크립트로 파이프라인 검증 → 2단계 FastAPI + DB
+- 스택: 1단계 파이썬 스크립트로 파이프라인 검증 → 2단계 웹(FastAPI + React)
+  - 2단계 계획과 이유는 `docs/WEB_PLAN.md`, 화면 시안은 `docs/design/paper-ink.html` (2026-12-21 사용자와 확정)
+- `cli process`는 STT와 노트까지만 한다. 시험자료는 시험 직전에 `cli exam`으로 따로 만든다(2026-12-21)
 - LLM: Gemini 4 Hydrogen 유료 등급 (`notes/llm.py`의 MODEL)
   - 이유: 유료 등급은 보낸 내용이 모델 개선에 쓰이지 않음. 실제 테스트에서 오인식 8개 교정, 지어낸 내용 없음. 강의 1개 약 $0.10
   - 바꿀 때는 `notes/llm.py`의 generate 함수만 수정. 같은 가격의 Gemini Helium이 벤치마크는 더 높아서 품질 문제 시 1순위 후보
@@ -55,24 +57,27 @@
 - [x] feat/make-notes (PR #18): `python -m lecture_ai.cli notes <과목> <이름>` → data/<과목>/notes/<이름>.md. 실제 Gemini 호출로 test.json 노트 생성 확인
 - [x] chore/package-install (PR #20): `pip install -e .`로 PYTHONPATH 없이 실행. 메인 .venv에 설치 완료
 - [x] feat/exam-pack (PR #23): `cli exam <과목>` → data/<과목>/exam.md
-- [ ] feat/llm-empty-response (PR #24, 리뷰 대기): Gemini 빈 응답이면 RuntimeError
-- [ ] feat/process (PR #25, 리뷰 대기): pipeline.process_course, CLI 연결은 아직
+- [x] feat/llm-empty-response (PR #24): Gemini 빈 응답이면 RuntimeError
+- [x] feat/process (PR #25): pipeline.process_course
 - [x] docs/review-worker: 검수 워커 도입 (`docs/REVIEW.md`)
+- [x] docs/worker-settings (PR #27): agy 워커를 `--settings`로 실행, 리드 ID로 보고
+- [x] refactor/move-transcribe-course (PR #28): transcribe_course를 pipeline.py로 옮겨 순환 import 제거
+- [x] feat/cli-process (PR #29): `python -m lecture_ai.cli process <과목>` → 새 녹음을 노트까지, 새 노트 경로를 한 줄씩 출력
+- [x] 뼈대 완성 (2026-12-21): 19.5분 실제 녹음으로 `cli process`(134초, 녹취록 444구간, 노트 11KB) → `cli exam`(22초, 16KB) 성공. 노트 첫 줄이 이미 `# <내용 요약 제목>`으로 나옴. 확인용 data/e2e는 삭제
 
 ## 다음 작업
-1. PR #24, #25에 검수 워커를 처음 적용하고 리뷰와 머지
-2. `cli process` 연결 (exam-pack 머지 후). 순환 import를 피하려고 transcribe_course를 stt/ 쪽으로 옮기는 것 검토
-3. process 통합 명령: audio/의 새 녹음을 STT → 노트까지 한 번에 (자동화 목표)
+1. 웹 0단계: `chore/ci-web`(CI에 `npm test`, 자동 머지 제외에 `web/`, `.github/` 변경이라 직접 머지)와 `AGENTS.md`에 `web/` 구조와 가벼운 TS 규칙 추가
+2. 웹 1단계부터 `docs/WEB_PLAN.md`의 PR 순서대로 진행. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
+3. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
 
-## 알려진 문제 (뼈대 완성 후 처리)
+## 알려진 문제
 - 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
   - 처음 듣는 수업은 용어집을 미리 쓸 수 없다
   - 후보: 노트 생성(LLM) 단계에서 data/<과목>/materials/ 강의자료로 용어 교정
 - 한 세그먼트 안의 반복 문장("Hi. Hi. Hi.")은 drop_repeats가 지우지 않음 (PR #15). compression_ratio_threshold=2.4에 맡김. 실제 녹음으로 확인 필요
 - STT 오인식 (2026-12-19 실제 녹음 19.5분 테스트): "agents"→"Asians", 인명 철자(Storey, Willison, Geoffrey). 노트 단계에서 대부분 교정됨. Geoffrey처럼 소리로 구분 불가한 것은 강의자료가 있어야 교정 가능
-- STT 끝부분 무음 구간에 "you" 환각 1건. no_speech_prob이 0.00이라 그 값으로는 못 거름
+- STT 끝부분 무음 구간에 "you" 같은 짧은 환각 (12-19 1건, 12-21 재실행 2건). no_speech_prob이 0.00이라 그 값으로는 못 거름
 - 노트: 한 문장에 영어 병기가 중복되는 곳 있음, 20분 발표에 12KB로 분량이 많은 편. 지시문(notes/prompts/notes.md)으로 조정
-- 노트: Gemini가 응답을 거부해 response.text가 비면 처리하지 않음 (PR #18)
 - 강의자료 PDF를 넣은 노트 생성은 아직 시험 안 함
 
 ## 주의
