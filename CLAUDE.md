@@ -16,12 +16,12 @@
    ```bash
    hc run --bg --name <이름> --cwd <worktree> claude --permission-mode auto "<지시>"
    ```
-3. 워커 지시에는 반드시 넣는다: 수정 가능한 파일 범위, 완료 조건(pytest 통과),
+3. 워커 지시에는 반드시 넣는다: 수정 가능한 파일 범위, 완료 조건(pytest 통과, `web/` 작업은 `npm test`도 통과),
    완료 후 브랜치 푸시와 PR 생성, 리드에게 보고.
 4. 워커가 PR을 보고하면 `docs/REVIEW.md`대로 PR마다 검수 워커(읽기 전용 claude)를 실행한다.
    diff 검토는 검수 워커에게 맡기고, 리드는 검수 판정과 테스트 결과를 사용자에게 요약한다.
 5. 머지, main 푸시, 브랜치 삭제는 하지 않는다. 사용자가 결정한다.
-   예외: `docs/`, `chore/` PR 중 `src/`를 건드리지 않는 것은 CI(pytest) 통과 시 `.github/workflows/ci.yml`이 자동 머지한다.
+   예외: `docs/`, `chore/` PR 중 `src/`, `web/`, `.github/`를 건드리지 않는 것은 CI(pytest) 통과 시 `.github/workflows/ci.yml`이 자동 머지한다.
    머지된 원격 브랜치는 GitHub 설정(delete_branch_on_merge)이 자동 삭제한다.
    리드는 머지를 확인하면 로컬 정리를 한다: `git fetch -p`, 해당 worktree 삭제, 로컬 브랜치 삭제, 그 폴더의 hc 워커 종료.
 6. 워커 수 제한은 없다. 서로 같은 파일을 건드리지 않는 독립 작업만 동시에 실행한다.
