@@ -62,6 +62,8 @@
   - 이유: 나중 화면 PR들이 같은 설정 파일을 건드리지 않게 한다. `npm run dev`에서만 동작한다
 - 작업 기록장은 `data/jobs.db` 파일이다. 과목 목록은 `data/`의 폴더만 센다(2026-12-21)
   - 이유: 파일까지 세면 `jobs.db`가 과목처럼 보인다
+- 설계 단계에서 바로 보이는 군더더기는 빼고, 구조를 줄이는 검토는 프로토타입 완성 후에 한다(2026-12-22)
+  - 이유: 코드가 없을 때 빼면 비용이 0이고, 구조 문제는 실제로 써 봐야 보인다. 머지된 군더더기는 이해할 양과 지울 비용을 함께 늘린다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -93,12 +95,13 @@
 - [x] feat/note-title (PR #36): 노트 지시문에 첫 줄 `# 제목`, `notes.generate.note_title(markdown) -> str | None`
 - [x] feat/jobs-db (PR #37): `jobs.py`의 add_job, set_status, next_queued, list_jobs. 호출마다 SQLite 연결을 열고 닫음
 - [x] chore/web-scaffold (PR #38): `web/` Vite + React + TS + Vitest, 글꼴, paper-ink 색 변수, 개발 프록시. eslint 없음
-- [x] docs/handoff-stage1: 웹 1단계 기록, 줄 수 규칙에서 package-lock.json 제외
+- [x] docs/handoff-stage1 (PR #39): 웹 1단계 기록, 줄 수 규칙에서 package-lock.json 제외
 
 ## 다음 작업
 1. 웹 2단계: `feat/api-courses`(`cli serve` 포함, `data/`의 폴더만 과목으로), `feat/job-worker`. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
 2. 그다음 `docs/WEB_PLAN.md`의 PR 순서대로 3단계부터 진행
-3. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
+3. 프로토타입(6단계 `feat/serve-web`) 완성 후 구조 다이어트 검토: 읽기 전용 검수 워커가 지울 것 목록(예: `jobs.db`가 꼭 필요했는지, 안 쓰는 API와 상태 값)을 뽑고 사용자와 함께 정한다
+4. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
 
 ## 알려진 문제
 - 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
