@@ -1,10 +1,38 @@
 """과목의 새 녹음을 전사하고 강의노트를 생성하는 파이프라인."""
 
+import json
 from pathlib import Path
 
-from lecture_ai import cli, storage
+from lecture_ai import storage
 from lecture_ai.notes import generate
-from lecture_ai.storage import DEFAULT_DATA_DIR
+from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir
+from lecture_ai.stt import local_mlx
+
+GLOSSARY_DIR: Path = Path(__file__).resolve().parents[2] / "glossary"
+
+
+def transcribe_course(
+    course: str,
+    audio_path: Path,
+    data_dir: Path = DEFAULT_DATA_DIR,
+    glossary_dir: Path = GLOSSARY_DIR,
+) -> Path:
+    """오디오 파일을 전사해 과목의 transcripts 폴더에 JSON으로 저장한다."""
+    output_path = (
+        get_dir(course, "transcripts", data_dir, create=True) / f"{audio_path.stem}.json"
+    )
+    if output_path.exists():
+        raise FileExistsError(output_path)
+
+    candidate = glossary_dir / f"{course}.txt"
+    glossary_path = candidate if candidate.exists() else None
+
+    result = local_mlx.transcribe(audio_path, glossary_path=glossary_path)
+    output_path.write_text(
+        json.dumps(result, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return output_path
 
 
 def process_course(course: str, data_dir: Path = DEFAULT_DATA_DIR) -> list[Path]:
@@ -19,7 +47,7 @@ def process_course(course: str, data_dir: Path = DEFAULT_DATA_DIR) -> list[Path]
                 continue
             transcript_path = transcripts_dir / f"{audio_path.stem}.json"
             if not transcript_path.exists():
-                cli.transcribe_course(course, audio_path, data_dir=data_dir)
+                transcribe_course(course, audio_path, data_dir=data_dir)
 
     created_notes: list[Path] = []
     if transcripts_dir.exists():
