@@ -28,6 +28,25 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
+## 사용
+
+Gemini API 키는 코드에 쓰지 않고 환경변수로 둡니다.
+
+```bash
+export GEMINI_API_KEY=...
+```
+
+녹음을 `data/<과목>/audio/`에 넣고 실행합니다.
+
+```bash
+python -m lecture_ai.cli process <과목>               # 새 녹음 → 녹취록 → 강의노트. 새 노트 경로를 출력
+python -m lecture_ai.cli exam <과목>                  # 강의노트 + materials/*.pdf → data/<과목>/exam.md
+python -m lecture_ai.cli transcribe <과목> <오디오>   # 녹음 하나만 전사
+python -m lecture_ai.cli notes <과목> <이름>          # 녹취록 하나로 노트
+```
+
+강의자료 PDF를 `data/<과목>/materials/`에 넣으면 노트와 시험자료를 만들 때 용어 교정에 씁니다.
+
 ## 폴더 구조
 
 ```
@@ -36,24 +55,24 @@ src/lecture_ai/
   notes/     # 녹취록 → 강의노트
   exam/      # 강의노트 + 자료 → 시험공부 파일
   storage.py # data/ 경로 규칙
+  pipeline.py # 과목 단위 처리 (녹음 하나 전사, 새 녹음 일괄 처리)
   cli.py     # 명령줄 진입점
 tests/       # pytest
 glossary/    # 과목별 용어집 (STT 인식률 향상용)
 data/        # 녹음·녹취록·노트 (Git에 올리지 않음)
+docs/        # 인수인계(HANDOFF), 검수 기준(REVIEW), 웹 계획(WEB_PLAN), 화면 시안
 ```
 
 ## 개발 방식
 
-- GitHub flow: 기능마다 브랜치를 만들고 PR로 `main`에 머지
-- Herdr에서 브랜치별 worktree와 에이전트로 작업
-- 하네스: `CLAUDE.md` 규칙과 pytest 훅으로 코드 수정을 검증
+- GitHub flow: 기능마다 브랜치와 PR. `main`은 브랜치 보호(PR과 `test` 통과 필수, 관리자 포함)
+- 리드(Claude Code)가 작업을 나누고, Herdr.app의 worktree마다 워커(agy 또는 Claude)가 구현
+- PR마다 읽기 전용 검수 워커가 `docs/REVIEW.md` 기준으로 검수. `feat/`·`refactor/` PR은 설명 페이지와 퀴즈로 이해를 확인한 뒤 사용자가 머지
+- `docs/`, `chore/` PR 중 `src/`와 `.github/`를 건드리지 않는 것은 CI 통과 시 자동 머지
+- 규칙은 `CLAUDE.md`(리드)와 `AGENTS.md`(워커), 진행 상황과 결정은 `docs/HANDOFF.md`
 
 ## 진행 상황
 
 - [x] 프로젝트 구조와 하네스 설정
-- [ ] STT (`feat/transcribe`)
-- [ ] 강의노트 생성 (`feat/make-notes`)
-- [ ] 시험공부 파일 생성 (`feat/exam-pack`)
-- [ ] CLI
-
-## 주의
+- [x] STT, 강의노트, 시험공부 파일, CLI (2026-12-21 뼈대 완성: 19.5분 녹음 → 노트까지 134초, 시험자료 22초)
+- [ ] 웹 화면: 맥에서 FastAPI + React, 폰은 Tailscale로 접속 (`docs/WEB_PLAN.md`)
