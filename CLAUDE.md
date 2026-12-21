@@ -11,6 +11,11 @@
    hc run --bg --name <이름> --cwd <worktree> agy --settings '{"trustedWorkspaces":["<worktree>"],"permissions":{"allow":["command(hc send <리드ID>)","command(git push -u origin <브랜치>)","command(gh pr create)"]}}' -i "<지시>"
    ```
    `command(gh pr create)`는 `feat/`, `refactor/` 워커에만 넣는다. `docs/`, `chore/` PR은 CI 통과 시 자동 머지되므로 리드가 diff를 확인하고 직접 승인한다.
+   워커 선택: 수정 파일이 적고 할 일이 분명한 작업은 agy 워커에 맡긴다.
+   여러 파일의 상태와 호출 관계를 함께 이해해야 하는 작업은 Claude 워커에 맡긴다.
+   ```bash
+   hc run --bg --name <이름> --cwd <worktree> claude --permission-mode auto "<지시>"
+   ```
 3. 워커 지시에는 반드시 넣는다: 수정 가능한 파일 범위, 완료 조건(pytest 통과),
    완료 후 브랜치 푸시와 PR 생성, 리드에게 보고.
 4. 워커가 PR을 보고하면 `docs/REVIEW.md`대로 PR마다 검수 워커(읽기 전용 claude)를 실행한다.
