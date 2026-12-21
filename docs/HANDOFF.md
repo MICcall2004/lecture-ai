@@ -34,6 +34,10 @@
 - 검수 워커: 작성 워커의 PR마다 읽기 전용 claude 워커가 `docs/REVIEW.md` 체크리스트로 검수하고, PR 코멘트로 `통과`/`되돌림`을 판정한다(2026-12-21)
   - 이유: 리드 혼자 PR을 차례로 검토하면 병목이 되고 리드 컨텍스트가 diff로 찬다. 작성(agy, Gemini)과 검수(Claude)의 모델을 나눠 같은 실수를 함께 놓칠 가능성을 줄인다
   - 되돌림은 1번만 한다. 작성과 검수가 끝없이 주고받는 것을 막는다. 검수 통과가 사용자 이해 확인(퀴즈)을 대신하지 않는다
+- 워커 선택: 할 일이 분명하면 agy, 여러 파일의 상태와 호출 관계를 함께 이해해야 하면 Claude 워커(2026-12-21, 템플릿 PR #2와 같게)
+- main 브랜치 보호: 저장소를 public으로 바꾸고 PR 필수, `test` 통과 필수, 관리자 포함, force push와 삭제 금지, 승인 리뷰 0명, 최신 main 강제 안 함(2026-12-21)
+  - 이유: 에이전트가 사용자의 gh 로그인으로 일해서 관리자 예외를 두면 main 직접 push를 막지 못한다. 승인 0명과 최신 강제 없음은 docs/chore 자동 머지와 병렬 PR 머지를 막지 않기 위해서다
+  - public 전환 전 이력 점검: 키, 토큰, 녹음 파일 커밋 0건. 커밋 18개의 작성자 이메일이 개인 주소라 공개됨
 - agy 워커 승인: `--settings`로 worktree 신뢰, `hc send <리드ID>`, 자기 브랜치 push, `feat/`·`refactor/`의 `gh pr create`만 미리 허용한다(2026-12-21)
   - 이유: 워커당 승인 창이 3~4번 떠서 리드가 막혔다. AI가 대신 누르는 승인 워커는 안전장치를 약하게 하고 판단이 흔들려서 택하지 않았다. 정해진 허용 목록은 매번 같게 동작한다
   - `docs/`, `chore/` PR 생성은 허용하지 않는다. 자동 머지 전에 리드가 diff를 확인하는 자리다
@@ -48,7 +52,7 @@
 - [x] feat/transcribe (PR #5): stt/base.py, cleanup.py drop_repeats, local_mlx.py
 - [x] feat/storage (PR #6): storage.py course_dir/get_dir/ensure_course_dirs
 - [x] chore/test-config (PR #8): pyproject.toml pythonpath. hooks.json cwd=".."는 맞음(agy 훅은 hooks.json 폴더에서 실행)
-- [x] CI (PR #10): pytest + docs/chore 자동 머지. 브랜치 보호는 private 무료 플랜이라 불가
+- [x] CI (PR #10): pytest + docs/chore 자동 머지. 브랜치 보호는 2026-12-21 public 전환 후 적용
 - [x] explain-diff-html 스킬 (PR #11): feat/refactor PR 설명 페이지 + 퀴즈
 - [x] 브랜치 자동 삭제 규칙, 주석 금지 결정 (PR #12)
 - [x] chore/ci-guard (PR #13): 자동 머지 조건에서 `.github/` 변경 제외, 머지 시 `--delete-branch`
