@@ -20,6 +20,8 @@
 - 백엔드: FastAPI JSON API. 긴 작업은 서버 안 백그라운드 스레드 하나가 대기열을 차례로 처리(16GB 맥에서 STT 동시 실행 금지)
 - 상태 저장: SQLite 파일 하나, `jobs` 테이블만(과목, 종류, 대상, 상태, 오류, 시각). 녹음/녹취록/노트는 data/ 파일 그대로
 - 진행 갱신: 화면이 3초마다 강의 목록을 다시 받음(polling)
+- npm 패키지 목록(2026-12-21 확정, 이 밖은 리드 승인 후 추가): react, react-dom, pretendard, @fontsource/noto-serif-kr / 개발: vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom, vitest, jsdom, @testing-library/react / feat/web-note에서: react-markdown, remark-gfm
+  - eslint는 넣지 않는다. 타입 검사는 build의 tsc, React 실수는 검수 워커가 본다
 
 ## 기능 (첫 버전)
 - 과목: 목록은 data/ 폴더에서 읽고, 화면에서 이름 입력으로 새 과목(영문 소문자, 숫자, `-`만)

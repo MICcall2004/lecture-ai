@@ -1,0 +1,23 @@
+:root {
+  --card: #faf7f0; --ink: #26231e; --muted: #6b6459; --rule: #e3dbcd; --rule-strong: #6f685d;
+  --selected: #ede6d8; --bar: #2b2822; --btn-bg: #2b2822; --btn-ink: #f7f3ea; --line: #928878;
+  --run: #e2a23a; --run-text: #8a5a12; --ok: #6b6459; --err: #a23b26; --err-soft: #f6e4dc;
+  --pill-line: #928878; --pill-ink: #26231e; --focus: #b7791f;
+  --track: #e6dfd1; --fill: #2b2822; --sheet-dim: rgba(38, 35, 30, .28);
+  --hl: 250, 222, 120; --hl-a: .52; --hl-edge: .66;
+  --shadow: 0 1px 1px rgba(60, 48, 30, .04), 0 12px 32px rgba(60, 48, 30, .09);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card: #1e1b17; --ink: #ece5d7; --muted: #a0978a; --rule: #433d35; --rule-strong: #8f877a;
+    --selected: #2a2621; --bar: #d9a23a; --btn-bg: #ece5d7; --btn-ink: #1d1a16; --line: #6e665a;
+    --run: #e2a23a; --run-text: #e2a23a; --ok: #a0978a; --err: #e8876b; --err-soft: #3a2620;
+    --pill-line: #b5842f; --pill-ink: #e0ad4a; --focus: #e0ad4a;
+    --track: #35302a; --fill: #e0ad4a; --sheet-dim: rgba(0, 0, 0, .45);
+    --hl: 214, 160, 60; --hl-a: .32; --hl-edge: .44;
+    --shadow: 0 1px 1px rgba(0, 0, 0, .3), 0 14px 36px rgba(0, 0, 0, .45);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; word-break: keep-all; background: var(--card); color: var(--ink); font-family: "Pretendard", -apple-system, "Apple SD Gothic Neo", sans-serif; }
+h1, h2, h3 { font-family: "Noto Serif KR", serif; font-weight: 600; }
