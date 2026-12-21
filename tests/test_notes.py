@@ -106,3 +106,17 @@ def test_make_notes_raises_when_output_exists(
 
     assert existing_file.read_text(encoding="utf-8") == "existing note"
     assert not called
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("# 강화학습 기초\n내용", "강화학습 기초"),
+        ("\n\n#  제목  \n", "제목"),
+        ("## 소제목\n# 제목", None),
+        ("본문만 있음", None),
+        ("", None),
+    ],
+)
+def test_note_title(markdown: str, expected: str | None):
+    assert generate.note_title(markdown) == expected
