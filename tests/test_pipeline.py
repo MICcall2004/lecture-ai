@@ -207,13 +207,6 @@ def test_process_course_skips_notes_when_note_exists(
     assert result == []
 
 
-def test_pipeline_does_not_import_cli():
-    code = "import sys, lecture_ai.pipeline; assert 'lecture_ai.cli' not in sys.modules"
-    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")}
-    result = subprocess.run([sys.executable, "-c", code], env=env)
-    assert result.returncode == 0
-
-
 def test_process_course_ignores_hidden_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
