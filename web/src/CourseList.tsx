@@ -44,7 +44,6 @@ export default function CourseList() {
       })
       if (res.status === 201) {
         setCourses((prev) => (prev.includes(target) ? prev : [...prev, target].sort()))
-        setStatus('ready')
         setName('')
         return
       }

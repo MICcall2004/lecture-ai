@@ -81,3 +81,24 @@ test('shows validation error on 422 without changing list', async () => {
   expect(await screen.findByText('영문 소문자, 숫자, -만 쓸 수 있어요')).toBeTruthy()
   expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['ml', 'os'])
 })
+
+test('keeps load error when creating course after GET 500', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('', { status: 500 }))
+    .mockResolvedValueOnce(new Response('', { status: 201 }))
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<CourseList />)
+  expect(await screen.findByText('과목을 불러오지 못했어요')).toBeTruthy()
+
+  const input = screen.getByLabelText('새 과목')
+  fireEvent.change(input, { target: { value: 'ml-2' } })
+  fireEvent.click(screen.getByRole('button', { name: '만들기' }))
+
+  await waitFor(() => {
+    expect(input).toHaveProperty('value', '')
+  })
+  expect(screen.getByText('과목을 불러오지 못했어요')).toBeTruthy()
+  expect(screen.queryByRole('list')).toBeNull()
+})
