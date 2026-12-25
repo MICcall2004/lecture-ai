@@ -1,23 +1,49 @@
-"""과목 API."""
+"""과목·강의 API."""
 
+from datetime import date
 from pathlib import Path
+import re
+import shutil
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from lecture_ai import storage
+from lecture_ai import jobs, storage
+from lecture_ai.notes.generate import note_title
 from lecture_ai.storage import DEFAULT_DATA_DIR
 
 COURSE_NAME_PATTERN = r"^[a-z0-9-]+$"
+DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
+LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
 
 class CourseCreate(BaseModel):
     name: str = Field(pattern=COURSE_NAME_PATTERN)
 
 
+def next_lecture_id(audio_dir: Path, today: date) -> str:
+    """오늘 날짜로 아직 안 쓴 강의 id(2026-12-25-1, -2, ...)를 반환한다."""
+    n = 1
+    while any(p.is_file() for p in audio_dir.glob(f"{today}-{n}.*")):
+        n += 1
+    return f"{today}-{n}"
+
+
+def _audio_files(audio_dir: Path) -> list[Path]:
+    if not audio_dir.is_dir():
+        return []
+    return [p for p in audio_dir.iterdir() if p.is_file() and not p.name.startswith(".")]
+
+
+def _lecture_date(lecture_id: str) -> str | None:
+    return lecture_id[:10] if DATE_ID_PATTERN.match(lecture_id) else None
+
+
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
-    """과목 API를 담은 FastAPI 앱을 만든다."""
+    """과목·강의 API를 담은 FastAPI 앱을 만든다."""
     app = FastAPI()
+    db_path = data_dir / "jobs.db"
 
     @app.get("/api/courses")
     def list_courses() -> list[str]:
@@ -29,5 +55,74 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     def create_course(body: CourseCreate) -> dict[str, str]:
         storage.ensure_course_dirs(body.name, data_dir)
         return {"name": body.name}
+
+    @app.get("/api/courses/{course}/lectures")
+    def list_lectures(course: str) -> list[dict[str, str | None]]:
+        audio_dir = storage.get_dir(course, "audio", data_dir)
+        if not audio_dir.parent.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        notes_dir = storage.get_dir(course, "notes", data_dir)
+        latest_jobs = {
+            job["target"]: job
+            for job in jobs.list_jobs(course, db_path=db_path)
+            if job["kind"] == "lecture"
+        }
+        items = []
+        for path in sorted(_audio_files(audio_dir), key=lambda p: p.stem, reverse=True):
+            lecture_id = path.stem
+            note_path = notes_dir / f"{lecture_id}.md"
+            has_note = note_path.is_file()
+            title = note_title(note_path.read_text(encoding="utf-8")) if has_note else None
+            job = latest_jobs.get(lecture_id)
+            if job is not None:
+                status, error = job["status"], job["error"]
+            elif has_note:
+                status, error = "done", None
+            else:
+                status, error = "failed", "처리 기록 없음"
+            items.append(
+                {
+                    "id": lecture_id,
+                    "date": _lecture_date(lecture_id),
+                    "title": title,
+                    "status": status,
+                    "error": error,
+                }
+            )
+        return items
+
+    @app.post("/api/courses/{course}/lectures", status_code=201)
+    def upload_lecture(course: str, file: UploadFile) -> dict[str, str]:
+        audio_dir = storage.get_dir(course, "audio", data_dir)
+        if not audio_dir.parent.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        ext = Path(file.filename or "").suffix.lower()
+        if ext not in LECTURE_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="지원하지 않는 파일 형식입니다.")
+        if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
+        audio_dir.mkdir(parents=True, exist_ok=True)
+        lecture_id = next_lecture_id(audio_dir, date.today())
+        target = audio_dir / f"{lecture_id}{ext}"
+        with target.open("wb") as out:
+            shutil.copyfileobj(file.file, out)
+        jobs.add_job(course, "lecture", lecture_id, db_path=db_path)
+        return {"id": lecture_id}
+
+    @app.post("/api/courses/{course}/lectures/{lecture_id}/retry", status_code=202)
+    def retry_lecture(course: str, lecture_id: str) -> dict[str, str]:
+        audio_dir = storage.get_dir(course, "audio", data_dir)
+        if not any(p.stem == lecture_id for p in _audio_files(audio_dir)):
+            raise HTTPException(status_code=404, detail="강의를 찾을 수 없습니다.")
+        jobs.add_job(course, "lecture", lecture_id, db_path=db_path)
+        return {"id": lecture_id}
+
+    @app.get("/api/courses/{course}/lectures/{lecture_id}/note")
+    def get_lecture_note(course: str, lecture_id: str) -> dict[str, str | None]:
+        note_path = storage.get_dir(course, "notes", data_dir) / f"{lecture_id}.md"
+        if not note_path.is_file():
+            raise HTTPException(status_code=404, detail="노트를 찾을 수 없습니다.")
+        markdown = note_path.read_text(encoding="utf-8")
+        return {"title": note_title(markdown), "markdown": markdown}
 
     return app
