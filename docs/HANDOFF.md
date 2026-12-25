@@ -44,8 +44,8 @@
 - 워커 보고는 리드 터미널 ID를 값으로 적는다. 워커 안의 `$HC_TERMINAL_ID`는 워커 자신이다(2026-12-21)
 - 뼈대 먼저: 파이프라인(STT → 노트 → 시험자료)을 끝까지 한 번 돌게 만든 뒤 품질 문제를 고친다
   - 이유: 전체가 돌아야 어느 단계의 문제가 결과에 가장 큰지 알 수 있다
-- 알려진 문제는 이 문서의 "알려진 문제" 섹션에 기록한다
-  - 이유: 리드가 세션 시작 때 반드시 읽는 문서라 잊히지 않는다. 많아지면 GitHub Issues로 옮긴다
+- 남은 작업과 알려진 문제는 GitHub Issues로 관리한다(2026-12-25)
+  - 이유: 16개로 늘어 문서 하나로 보기 어렵다. PR 설명의 Closes #번호로 이슈를 닫을 수 있다
 - `web/` 변경 PR은 자동 머지하지 않는다. 뼈대는 `chore/web-scaffold`로 두고 사용자가 머지하며, `web/src/` 로직은 `feat/`·`refactor/`로 한다(2026-12-21)
   - 이유: 화면 코드도 사용자가 설명할 수 있어야 한다. 뼈대는 Vite 기본 파일이라 설계 승인과 퀴즈까지는 필요 없다
 - npm 의존성은 `docs/WEB_PLAN.md`에 적힌 것만 쓴다(2026-12-21)
@@ -98,21 +98,14 @@
 - [x] docs/handoff-stage1 (PR #39): 웹 1단계 기록, 줄 수 규칙에서 package-lock.json 제외
 
 ## 다음 작업
-1. 웹 2단계: `feat/api-courses`(`cli serve` 포함, `data/`의 폴더만 과목으로), `feat/job-worker`. feat PR마다 시그니처와 테스트 승인, 검수 워커, 퀴즈
-2. 그다음 `docs/WEB_PLAN.md`의 PR 순서대로 3단계부터 진행
-3. 프로토타입(6단계 `feat/serve-web`) 완성 후 구조 다이어트 검토: 읽기 전용 검수 워커가 지울 것 목록(예: `jobs.db`가 꼭 필요했는지, 안 쓰는 API와 상태 값)을 뽑고 사용자와 함께 정한다
-4. 알려진 문제는 웹을 쓰면서 우선순위를 다시 정한다
+1. #43 feat/api-lectures, #44 feat/web-courses, #49 feat/serve-worker
+2. #45 feat/web-lectures, #47 feat/api-materials-exams
+3. #46 feat/web-note, #48 feat/web-materials-exams
+4. #50 feat/serve-web
+5. #51 구조 다이어트 검토
 
 ## 알려진 문제
-- 용어집이 첫 30초에만 적용됨: condition_on_previous_text=False이면 mlx_whisper가 구간마다 프롬프트를 비움 (mlx_whisper/transcribe.py:532-534)
-  - 처음 듣는 수업은 용어집을 미리 쓸 수 없다
-  - 후보: 노트 생성(LLM) 단계에서 data/<과목>/materials/ 강의자료로 용어 교정
-- 한 세그먼트 안의 반복 문장("Hi. Hi. Hi.")은 drop_repeats가 지우지 않음 (PR #15). compression_ratio_threshold=2.4에 맡김. 실제 녹음으로 확인 필요
-- STT 오인식 (2026-12-19 실제 녹음 19.5분 테스트): "agents"→"Asians", 인명 철자(Storey, Willison, Geoffrey). 노트 단계에서 대부분 교정됨. Geoffrey처럼 소리로 구분 불가한 것은 강의자료가 있어야 교정 가능
-- STT 끝부분 무음 구간에 "you" 같은 짧은 환각 (12-19 1건, 12-21 재실행 2건). no_speech_prob이 0.00이라 그 값으로는 못 거름
-- 노트: 한 문장에 영어 병기가 중복되는 곳 있음, 20분 발표에 12KB로 분량이 많은 편. 지시문(notes/prompts/notes.md)으로 조정
-- 강의자료 PDF를 넣은 노트 생성은 아직 시험 안 함
-- CI 자동 머지 검사 구멍 (PR #34 검수): `git diff --name-only`가 비ASCII 경로를 따옴표로 감싸 `^(src|web|\.github)/`를 빠져나가고, 기본 rename 감지 때문에 `src/` 파일을 다른 폴더로 옮기면 새 경로만 잡혀 자동 머지된다. 혼자 쓰는 저장소라 두기로 함(2026-12-21). 고칠 때는 `git -c core.quotePath=false diff --no-renames --name-only`
+GitHub Issues의 bug 라벨로 옮겼다(2026-12-25). 새 문제도 이슈로 만든다.
 
 ## 주의
 - data/는 절대 커밋·수정 금지 (수업 녹음)
