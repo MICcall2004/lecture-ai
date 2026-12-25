@@ -1,7 +1,10 @@
+from datetime import date
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+import pytest
 
+from lecture_ai import api, jobs, storage
 from lecture_ai.api import create_app
 
 
@@ -48,3 +51,127 @@ def test_create_course_rejects_invalid_name(tmp_path: Path) -> None:
 
     assert response.status_code == 422
     assert not (data_dir / "ML 1").exists()
+
+
+def test_upload_lecture_saves_audio_and_queues_job(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.post(
+        "/api/courses/os/lectures",
+        files={"file": ("a.m4a", b"abc", "audio/mp4")},
+    )
+
+    expected_id = f"{date.today()}-1"
+    assert response.status_code == 201
+    assert response.json() == {"id": expected_id}
+    assert (data_dir / "os" / "audio" / f"{expected_id}.m4a").read_bytes() == b"abc"
+    queued = jobs.list_jobs("os", db_path=data_dir / "jobs.db")
+    assert len(queued) == 1
+    assert queued[0]["kind"] == "lecture"
+    assert queued[0]["target"] == expected_id
+    assert queued[0]["status"] == "queued"
+
+
+def test_upload_second_lecture_same_day_increments_id(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    first = client.post("/api/courses/os/lectures", files={"file": ("a.m4a", b"1")})
+    second = client.post("/api/courses/os/lectures", files={"file": ("b.mp3", b"2")})
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json() == {"id": f"{date.today()}-2"}
+
+
+def test_upload_lecture_rejects_invalid_extension_and_oversized_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    audio_dir = data_dir / "os" / "audio"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    bad_ext = client.post("/api/courses/os/lectures", files={"file": ("a.txt", b"hi")})
+    assert bad_ext.status_code == 400
+    assert list(audio_dir.iterdir()) == []
+
+    monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 3)
+    too_big = client.post("/api/courses/os/lectures", files={"file": ("a.m4a", b"1234")})
+    assert too_big.status_code == 413
+    assert list(audio_dir.iterdir()) == []
+
+    missing = client.post("/api/courses/missing/lectures", files={"file": ("a.m4a", b"1")})
+    assert missing.status_code == 404
+
+
+def test_list_lectures_combines_jobs_and_notes(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    audio_dir = data_dir / "os" / "audio"
+    notes_dir = data_dir / "os" / "notes"
+    db_path = data_dir / "jobs.db"
+
+    (audio_dir / ".DS_Store").write_bytes(b"")
+    (audio_dir / "2026-12-25-3.m4a").write_bytes(b"a")
+    (audio_dir / "2026-12-25-2.m4a").write_bytes(b"b")
+    (audio_dir / "2026-12-25-1.m4a").write_bytes(b"c")
+    (notes_dir / "2026-12-25-2.md").write_text("# 운영체제 개요\n\n내용", encoding="utf-8")
+
+    job_id = jobs.add_job("os", "lecture", "2026-12-25-3", db_path=db_path)
+    jobs.set_status(job_id, "failed", error="STT 실패", db_path=db_path)
+
+    client = TestClient(create_app(data_dir=data_dir))
+    response = client.get("/api/courses/os/lectures")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": "2026-12-25-3",
+            "date": "2026-12-25",
+            "title": None,
+            "status": "failed",
+            "error": "STT 실패",
+        },
+        {
+            "id": "2026-12-25-2",
+            "date": "2026-12-25",
+            "title": "운영체제 개요",
+            "status": "done",
+            "error": None,
+        },
+        {
+            "id": "2026-12-25-1",
+            "date": "2026-12-25",
+            "title": None,
+            "status": "failed",
+            "error": "처리 기록 없음",
+        },
+    ]
+    assert client.get("/api/courses/missing/lectures").status_code == 404
+
+
+def test_retry_lecture_and_get_note(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"a")
+    markdown = "# 운영체제 개요\n\n본문"
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text(markdown, encoding="utf-8")
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    retry = client.post("/api/courses/os/lectures/2026-12-25-1/retry")
+    assert retry.status_code == 202
+    assert retry.json() == {"id": "2026-12-25-1"}
+    queued = jobs.list_jobs("os", db_path=data_dir / "jobs.db")
+    assert len(queued) == 1
+    assert queued[0]["status"] == "queued"
+    assert client.post("/api/courses/os/lectures/unknown/retry").status_code == 404
+
+    note = client.get("/api/courses/os/lectures/2026-12-25-1/note")
+    assert note.status_code == 200
+    assert note.json() == {"title": "운영체제 개요", "markdown": markdown}
+    assert client.get("/api/courses/os/lectures/unknown/note").status_code == 404
