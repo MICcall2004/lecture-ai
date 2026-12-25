@@ -175,3 +175,22 @@ def test_retry_lecture_and_get_note(tmp_path: Path) -> None:
     assert note.status_code == 200
     assert note.json() == {"title": "운영체제 개요", "markdown": markdown}
     assert client.get("/api/courses/os/lectures/unknown/note").status_code == 404
+
+
+def test_upload_lecture_removes_file_when_add_job_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    audio_dir = data_dir / "os" / "audio"
+
+    def fail_add_job(*args, **kwargs):
+        raise RuntimeError("db error")
+
+    monkeypatch.setattr(jobs, "add_job", fail_add_job)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    with pytest.raises(RuntimeError, match="db error"):
+        client.post("/api/courses/os/lectures", files={"file": ("a.m4a", b"abc")})
+
+    assert list(audio_dir.iterdir()) == []

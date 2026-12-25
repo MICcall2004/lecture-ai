@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 import re
 import shutil
+import threading
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -44,6 +45,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
     """과목·강의 API를 담은 FastAPI 앱을 만든다."""
     app = FastAPI()
     db_path = data_dir / "jobs.db"
+    upload_lock = threading.Lock()
 
     @app.get("/api/courses")
     def list_courses() -> list[str]:
@@ -102,11 +104,17 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         if file.size is not None and file.size > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
         audio_dir.mkdir(parents=True, exist_ok=True)
-        lecture_id = next_lecture_id(audio_dir, date.today())
-        target = audio_dir / f"{lecture_id}{ext}"
-        with target.open("wb") as out:
-            shutil.copyfileobj(file.file, out)
-        jobs.add_job(course, "lecture", lecture_id, db_path=db_path)
+        with upload_lock:
+            lecture_id = next_lecture_id(audio_dir, date.today())
+            target = audio_dir / f"{lecture_id}{ext}"
+            target.touch(exist_ok=False)
+        try:
+            with target.open("wb") as out:
+                shutil.copyfileobj(file.file, out)
+            jobs.add_job(course, "lecture", lecture_id, db_path=db_path)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
         return {"id": lecture_id}
 
     @app.post("/api/courses/{course}/lectures/{lecture_id}/retry", status_code=202)
