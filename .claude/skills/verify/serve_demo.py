@@ -3,8 +3,6 @@
 from pathlib import Path
 import tempfile
 
-import uvicorn
-
 from lecture_ai import api, storage
 
 
@@ -18,6 +16,8 @@ def seed(data_dir: Path) -> None:
 
 def main() -> None:
     """임시 폴더에 가짜 데이터를 만들고 127.0.0.1:8000에서 API 서버를 켠다."""
+    import uvicorn
+
     with tempfile.TemporaryDirectory() as tmp:
         data_dir = Path(tmp)
         seed(data_dir)
