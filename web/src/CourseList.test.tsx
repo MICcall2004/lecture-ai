@@ -12,7 +12,7 @@ test('shows fetched courses', async () => {
     'fetch',
     vi.fn(() => Promise.resolve(new Response(JSON.stringify(['ml', 'os']), { status: 200 }))),
   )
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('ml')).toBeTruthy()
   expect(screen.getByText('os')).toBeTruthy()
 })
@@ -22,7 +22,7 @@ test('shows empty message when no courses', async () => {
     'fetch',
     vi.fn(() => Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))),
   )
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('아직 과목이 없어요')).toBeTruthy()
 })
 
@@ -31,7 +31,7 @@ test('shows error message on 500', async () => {
     'fetch',
     vi.fn(() => Promise.resolve(new Response('', { status: 500 }))),
   )
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('과목을 불러오지 못했어요')).toBeTruthy()
 })
 
@@ -42,7 +42,7 @@ test('creates course, keeps sorted order, and clears input', async () => {
     .mockResolvedValueOnce(new Response('', { status: 201 }))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('ml')).toBeTruthy()
 
   const input = screen.getByLabelText('새 과목')
@@ -72,7 +72,7 @@ test('shows validation error on 422 without changing list', async () => {
     .mockResolvedValueOnce(new Response('', { status: 422 }))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('ml')).toBeTruthy()
 
   fireEvent.change(screen.getByLabelText('새 과목'), { target: { value: 'Bad Name' } })
@@ -89,7 +89,7 @@ test('keeps load error when creating course after GET 500', async () => {
     .mockResolvedValueOnce(new Response('', { status: 201 }))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<CourseList />)
+  render(<CourseList onSelect={() => {}} />)
   expect(await screen.findByText('과목을 불러오지 못했어요')).toBeTruthy()
 
   const input = screen.getByLabelText('새 과목')
