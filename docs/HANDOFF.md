@@ -66,6 +66,9 @@
   - 이유: 코드가 없을 때 빼면 비용이 0이고, 구조 문제는 실제로 써 봐야 보인다. 머지된 군더더기는 이해할 양과 지울 비용을 함께 늘린다
 - verify 스킬: 임시 폴더의 가짜 데이터로 서버를 켜고 브라우저에서 직접 눌러 확인한다. `web/`이나 API PR이 검수를 통과한 뒤, 퀴즈 전에 리드가 실행한다(2026-12-26)
   - 이유: 화면 테스트는 `fetch`를 가짜로 바꿔서 화면과 서버를 이었을 때 생기는 문제를 잡지 못한다. Playwright 테스트는 의존성이 늘어나 넣지 않는다
+  - 확인 항목에 강의 목록(누르기, 다시 시도, 뒤로)을 넣었다(2026-12-27). 이유: PR #64로 강의 화면이 생겼다
+  - API 서버는 `kill -INT`로 끈다(2026-12-27). 이유: 기본 `kill`(SIGTERM)은 임시 폴더를 남긴다(PR #65 검수에서 확인)
+  - 실행 시점은 `CLAUDE.md` 12번에 적었다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -98,29 +101,19 @@
 - [x] feat/jobs-db (PR #37): `jobs.py`의 add_job, set_status, next_queued, list_jobs. 호출마다 SQLite 연결을 열고 닫음
 - [x] chore/web-scaffold (PR #38): `web/` Vite + React + TS + Vitest, 글꼴, paper-ink 색 변수, 개발 프록시. eslint 없음
 - [x] docs/handoff-stage1 (PR #39): 웹 1단계 기록, 줄 수 규칙에서 package-lock.json 제외
+- [x] feat/job-worker (PR #40): 대기열 작업 하나를 처리하는 `worker.run_job`, `run_next`
+- [x] feat/api-courses (PR #42): 과목 목록·만들기 API (`api.create_app(data_dir)`)
+- [x] feat/web-courses (PR #60): 과목 목록과 새 과목 만들기 화면
+- [x] feat/api-lectures (PR #61): 강의 목록·업로드·다시 시도·노트 API
+- [x] docs/verify-skill-design (PR #62): verify 스킬 설계 기록
 
 ## 다음 작업
-1. #43 feat/api-lectures, #44 feat/web-courses, #49 feat/serve-worker
-2. #45 feat/web-lectures, #47 feat/api-materials-exams
-3. #46 feat/web-note, #48 feat/web-materials-exams
+1. 머지 대기: PR #63(#49 serve 일꾼), #64(#45 첫 PR, 강의 목록), #65(verify 스킬, 절차는 `.claude/skills/verify/SKILL.md`). 설명 페이지 퀴즈 후 사용자가 결정
+2. #45 두 번째 PR(녹음 올리기), #47 feat/api-materials-exams
+3. #46 feat/web-note, #48 feat/web-materials-exams. 화면이 생기면 verify 확인 항목도 늘린다
 4. #50 feat/serve-web
 5. #51 구조 다이어트 검토
-6. feat/verify-skill: PR #42, #60 머지 직후. 설계는 아래
-
-### feat/verify-skill 승인된 설계 (2026-12-26, PR #42와 #60 머지 후 시작)
-- 파일 범위: `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/serve_demo.py`, `tests/test_serve_demo.py`. `src/`, `web/`, 의존성은 바꾸지 않는다
-- `seed(data_dir: Path) -> None`: `verify-demo` 과목 폴더를 만든다
-- `main() -> None`: 임시 폴더에 `seed`를 부르고 `create_app(data_dir)`를 `127.0.0.1:8000`으로 켠다. 끄면 임시 폴더도 지운다
-- pytest: `seed` 후 API의 과목 목록이 정확히 `["verify-demo"]`이다
-- 브라우저 확인(1~3은 폰 폭 390px에서도). 콘솔 오류는 3번의 422와 4번의 서버 연결 실패만 정상으로 본다
-  1. 첫 화면에 `verify-demo`가 보인다
-  2. `ml-2`를 만들면 목록에 나타나고 새로고침해도 남는다
-  3. `Bad Name`은 안내 문구가 뜨고 목록은 그대로다
-  4. 서버를 끄고 새로고침하면 오류 문구가 뜬다
-- 안전장치: 과목 목록이 정확히 `["verify-demo"]`가 아니면 진짜 `data/`에 연결된 것일 수 있으니 누르지 않고 멈춘다
-- 보고: 항목마다 통과/실패/확인 못 함과 스크린샷. API 호출이나 단위 테스트로 화면 확인을 대신하지 않고, 검증 중에 코드를 고치지 않는다
-- 뺀 것: 업로드·상태·노트 화면은 #45, #46에서, 가짜 STT와 Gemini는 #49에서 추가한다
-- 함께 할 일: 실행 순서를 `CLAUDE.md`에 넣는 `docs/` PR
+6. 이슈 #66~#70: PR #63, #64를 직접 실행하며 찾은 문제(bug)
 
 ## 알려진 문제
 GitHub Issues의 bug 라벨로 옮겼다(2026-12-25). 새 문제도 이슈로 만든다.
