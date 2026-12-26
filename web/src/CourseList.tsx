@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 type CoursesResponse = string[]
 
-export default function CourseList() {
+export default function CourseList({ onSelect }: { onSelect: (course: string) => void }) {
   const initialCourses: CoursesResponse = []
   const [courses, setCourses] = useState(initialCourses)
   const [status, setStatus] = useState('loading')
@@ -71,7 +71,11 @@ export default function CourseList() {
       {status === 'ready' && courses.length > 0 && (
         <ul className="course-list">
           {courses.map((course) => (
-            <li key={course}>{course}</li>
+            <li key={course}>
+              <button type="button" onClick={() => onSelect(course)}>
+                {course}
+              </button>
+            </li>
           ))}
         </ul>
       )}
