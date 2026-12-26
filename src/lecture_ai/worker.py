@@ -1,11 +1,15 @@
 """대기열의 강의 작업을 꺼내 녹취록과 노트를 만드는 백그라운드 일꾼."""
 
 from pathlib import Path
+import threading
+import time
 
 from lecture_ai import jobs, pipeline
 from lecture_ai.jobs import DEFAULT_DB_PATH
 from lecture_ai.notes import generate
 from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir
+
+IDLE_SECONDS = 2
 
 
 def run_job(job: dict, data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH) -> None:
@@ -37,3 +41,19 @@ def run_next(data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH)
         return False
     run_job(job, data_dir=data_dir, db_path=db_path)
     return True
+
+
+def start_worker(
+    data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH
+) -> threading.Thread:
+    """끊긴 작업을 되돌린 뒤 대기열을 계속 처리하는 스레드 하나를 켠다."""
+    jobs.requeue_interrupted(db_path)
+
+    def loop() -> None:
+        while True:
+            if not run_next(data_dir=data_dir, db_path=db_path):
+                time.sleep(IDLE_SECONDS)
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    return thread

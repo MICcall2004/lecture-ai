@@ -1,16 +1,20 @@
 """worker 모듈 테스트."""
 
+from collections.abc import Callable, Iterator
 from pathlib import Path
+import threading
+import time
 
 import pytest
 
 from lecture_ai import pipeline, worker
-from lecture_ai.jobs import add_job, list_jobs
+from lecture_ai.jobs import add_job, list_jobs, set_status
 from lecture_ai.notes import generate
 from lecture_ai.storage import get_dir
 
 COURSE = "bio101"
 TARGET = "2026-12-21-1"
+SECOND_TARGET = "2026-12-21-2"
 
 
 @pytest.fixture
@@ -37,6 +41,46 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(pipeline, "transcribe_course", fake_transcribe_course)
     monkeypatch.setattr(generate, "make_notes", fake_make_notes)
     return recorded
+
+
+@pytest.fixture
+def start(
+    paths: tuple[Path, Path], calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[[], list[bool]]]:
+    """스레드를 켜고 run_next 결과 목록을 돌려주며, 테스트가 끝나면 스레드를 영원히 멈춰 둔다."""
+    data_dir, db_path = paths
+    results: list[bool] = []
+    finished = threading.Event()
+    parked = threading.Event()
+    real_run_next = worker.run_next
+
+    def recording_run_next(data_dir: Path, db_path: Path) -> bool:
+        if finished.is_set():
+            parked.set()
+            threading.Event().wait()
+        results.append(real_run_next(data_dir=data_dir, db_path=db_path))
+        return results[-1]
+
+    def start_and_record() -> list[bool]:
+        worker.start_worker(data_dir=data_dir, db_path=db_path)
+        return results
+
+    monkeypatch.setattr(worker, "IDLE_SECONDS", 0.01)
+    monkeypatch.setattr(worker, "run_next", recording_run_next)
+    yield start_and_record
+    finished.set()
+    parked.wait(timeout=5)
+
+
+def wait_until(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "제한 시간 안에 조건이 충족되지 않았습니다"
+        time.sleep(0.01)
+
+
+def statuses(db_path: Path) -> list[str]:
+    return [job["status"] for job in list_jobs(COURSE, db_path=db_path)]
 
 
 def write_audio(data_dir: Path, name: str) -> None:
@@ -107,3 +151,61 @@ def test_run_next_processes_only_first_job(paths: tuple[Path, Path], calls: list
     assert first["status"] == "done"
     assert second["status"] == "queued"
     assert calls == [f"transcribe:{TARGET}", f"notes:{TARGET}"]
+
+
+def test_start_worker_processes_queue_in_order(
+    paths: tuple[Path, Path], calls: list[str], start: Callable[[], list[bool]]
+) -> None:
+    data_dir, db_path = paths
+    for target in [TARGET, SECOND_TARGET]:
+        write_audio(data_dir, f"{target}.m4a")
+        add_job(COURSE, "lecture", target, db_path=db_path)
+
+    start()
+
+    wait_until(lambda: statuses(db_path) == ["done", "done"])
+    assert calls == [
+        f"transcribe:{TARGET}",
+        f"notes:{TARGET}",
+        f"transcribe:{SECOND_TARGET}",
+        f"notes:{SECOND_TARGET}",
+    ]
+
+
+def test_start_worker_processes_job_added_while_idle(
+    paths: tuple[Path, Path], start: Callable[[], list[bool]]
+) -> None:
+    data_dir, db_path = paths
+    results = start()
+    wait_until(lambda: False in results)
+
+    write_audio(data_dir, f"{TARGET}.m4a")
+    add_job(COURSE, "lecture", TARGET, db_path=db_path)
+
+    wait_until(lambda: statuses(db_path) == ["done"])
+
+
+def test_start_worker_continues_after_failure(
+    paths: tuple[Path, Path], start: Callable[[], list[bool]]
+) -> None:
+    data_dir, db_path = paths
+    add_job(COURSE, "lecture", TARGET, db_path=db_path)
+    write_audio(data_dir, f"{SECOND_TARGET}.m4a")
+    add_job(COURSE, "lecture", SECOND_TARGET, db_path=db_path)
+
+    start()
+
+    wait_until(lambda: statuses(db_path) == ["failed", "done"])
+
+
+def test_start_worker_resumes_interrupted_job(
+    paths: tuple[Path, Path], start: Callable[[], list[bool]]
+) -> None:
+    data_dir, db_path = paths
+    write_audio(data_dir, f"{TARGET}.m4a")
+    job_id = add_job(COURSE, "lecture", TARGET, db_path=db_path)
+    set_status(job_id, "transcribing", db_path=db_path)
+
+    start()
+
+    wait_until(lambda: statuses(db_path) == ["done"])

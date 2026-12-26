@@ -60,6 +60,18 @@ def set_status(
         conn.commit()
 
 
+def requeue_interrupted(db_path: Path = DEFAULT_DB_PATH) -> None:
+    """처리 중에 끊긴 작업을 다시 대기 상태로 되돌린다."""
+    now = datetime.now().isoformat(timespec="seconds")
+    with closing(_connect(db_path)) as conn:
+        conn.execute(
+            "UPDATE jobs SET status = 'queued', updated_at = ? "
+            "WHERE status IN ('transcribing', 'writing_notes')",
+            (now,),
+        )
+        conn.commit()
+
+
 def next_queued(db_path: Path = DEFAULT_DB_PATH) -> dict | None:
     """대기 중인 작업 중 가장 오래된 작업 하나를 반환한다."""
     with closing(_connect(db_path)) as conn:
