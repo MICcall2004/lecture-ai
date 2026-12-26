@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pytest fastapi httpx
+      - run: pip install pytest fastapi httpx python-multipart
       - run: python -m pytest -q
       - if: hashFiles('web/package.json') != ''
         uses: actions/setup-node@v4
