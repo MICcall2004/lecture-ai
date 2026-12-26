@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from lecture_ai.jobs import add_job, list_jobs, next_queued, set_status
+from lecture_ai.jobs import add_job, list_jobs, next_queued, requeue_interrupted, set_status
 
 
 def test_add_job_and_next_queued(tmp_path: Path) -> None:
@@ -65,3 +65,15 @@ def test_missing_db_returns_empty_results(tmp_path: Path) -> None:
 
     assert next_queued(db_path=db_path) is None
     assert list_jobs("bio101", db_path=db_path) == []
+
+
+def test_requeue_interrupted_only_resets_running_jobs(tmp_path: Path) -> None:
+    db_path = tmp_path / "jobs.db"
+    for status in ["transcribing", "writing_notes", "done", "failed"]:
+        job_id = add_job("bio101", "lecture", status, db_path=db_path)
+        set_status(job_id, status, db_path=db_path)
+
+    requeue_interrupted(db_path=db_path)
+
+    statuses = [job["status"] for job in list_jobs("bio101", db_path=db_path)]
+    assert statuses == ["queued", "queued", "done", "failed"]

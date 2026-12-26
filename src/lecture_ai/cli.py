@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from lecture_ai import pipeline
+from lecture_ai import pipeline, worker
 from lecture_ai.exam import pack
 from lecture_ai.notes import generate
 
@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
         import uvicorn
         from lecture_ai import api
 
+        worker.start_worker()
         uvicorn.run(api.create_app(), host="127.0.0.1", port=8000)
         return 0
     if args.command == "process":
