@@ -194,3 +194,83 @@ def test_upload_lecture_removes_file_when_add_job_fails(
         client.post("/api/courses/os/lectures", files={"file": ("a.m4a", b"abc")})
 
     assert list(audio_dir.iterdir()) == []
+
+
+def test_upload_and_list_materials(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    assert client.get("/api/courses/os/materials").json() == []
+
+    response = client.post(
+        "/api/courses/os/materials",
+        files={"file": ("week1.pdf", b"%PDF-1.4", "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {"name": "week1.pdf"}
+    assert (data_dir / "os" / "materials" / "week1.pdf").read_bytes() == b"%PDF-1.4"
+
+    listed = client.get("/api/courses/os/materials")
+    assert listed.status_code == 200
+    assert listed.json() == ["week1.pdf"]
+
+
+def test_upload_material_rejects_invalid_extension_and_oversized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    materials_dir = data_dir / "os" / "materials"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    bad_ext = client.post("/api/courses/os/materials", files={"file": ("a.txt", b"hi")})
+    assert bad_ext.status_code == 400
+    assert list(materials_dir.iterdir()) == []
+
+    monkeypatch.setattr(api, "MAX_UPLOAD_BYTES", 3)
+    too_big = client.post("/api/courses/os/materials", files={"file": ("big.pdf", b"1234")})
+    assert too_big.status_code == 413
+    assert list(materials_dir.iterdir()) == []
+
+
+def test_upload_material_duplicate_returns_409(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    materials_dir = data_dir / "os" / "materials"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    first = client.post("/api/courses/os/materials", files={"file": ("week1.pdf", b"first")})
+    second = client.post("/api/courses/os/materials", files={"file": ("week1.pdf", b"second")})
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert (materials_dir / "week1.pdf").read_bytes() == b"first"
+
+
+def test_upload_material_strips_path_traversal(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.post(
+        "/api/courses/os/materials",
+        files={"file": ("../evil.pdf", b"%PDF")},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {"name": "evil.pdf"}
+    assert (data_dir / "os" / "materials" / "evil.pdf").is_file()
+    assert not (data_dir / "os" / "evil.pdf").exists()
+
+
+def test_materials_missing_course_returns_404(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    assert client.get("/api/courses/missing/materials").status_code == 404
+    assert (
+        client.post("/api/courses/missing/materials", files={"file": ("week1.pdf", b"pdf")}).status_code
+        == 404
+    )
