@@ -66,7 +66,7 @@ def requeue_interrupted(db_path: Path = DEFAULT_DB_PATH) -> None:
     with closing(_connect(db_path)) as conn:
         conn.execute(
             "UPDATE jobs SET status = 'queued', updated_at = ? "
-            "WHERE status IN ('transcribing', 'writing_notes')",
+            "WHERE status IN ('transcribing', 'writing_notes', 'writing_exam')",
             (now,),
         )
         conn.commit()
