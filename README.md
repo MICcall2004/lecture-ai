@@ -50,8 +50,8 @@ python -m lecture_ai.cli notes <과목> <이름>          # 녹취록 하나로 
 ### 웹 화면
 
 ```bash
-cd web && npm run build
-python -m lecture_ai.cli serve
+cd web && npm ci && npm run build
+cd .. && python -m lecture_ai.cli serve
 ```
 
 - 맥 브라우저에서 `http://127.0.0.1:8000`으로 접속합니다.
