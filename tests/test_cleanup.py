@@ -2,6 +2,8 @@
 
 import copy
 
+import pytest
+
 from lecture_ai.stt.cleanup import drop_repeats
 
 
@@ -81,17 +83,57 @@ def test_drop_repeats_keeps_non_consecutive_sentences_inside_segment() -> None:
     assert result["text"] == "Yes. No. Yes."
 
 
-def test_drop_repeats_removes_only_trailing_you() -> None:
+@pytest.mark.parametrize(
+    ("start", "text", "expected"),
+    [
+        (16.0, " you", [" Goodbye."]),
+        (21.0, " Thank you.", [" Goodbye."]),
+        (1.0, " Thank you.", [" Goodbye.", " Thank you."]),
+        (16.0, " See you next week.", [" Goodbye.", " See you next week."]),
+    ],
+)
+def test_drop_repeats_removes_short_last_segment_after_long_gap(
+    start: float, text: str, expected: list[str]
+) -> None:
     raw = {
-        "text": " you Thank you. you",
+        "text": f" Goodbye.{text}",
         "segments": [
-            {"start": 0.0, "end": 1.0, "text": " you"},
-            {"start": 1.0, "end": 2.0, "text": " Thank you."},
-            {"start": 2.0, "end": 3.0, "text": " you"},
+            {"start": 0.0, "end": 1.0, "text": " Goodbye."},
+            {"start": start, "end": start + 1.0, "text": text},
         ],
     }
 
     result = drop_repeats(raw)
 
-    assert [seg["text"] for seg in result["segments"]] == [" you", " Thank you."]
-    assert result["text"] == "you Thank you."
+    assert [seg["text"] for seg in result["segments"]] == expected
+    assert result["text"] == " ".join(t.strip() for t in expected)
+
+
+def test_drop_repeats_keeps_short_middle_segment_after_long_gap() -> None:
+    raw = {
+        "text": " Hi. Okay. Bye.",
+        "segments": [
+            {"start": 0.0, "end": 1.0, "text": " Hi."},
+            {"start": 21.0, "end": 22.0, "text": " Okay."},
+            {"start": 22.0, "end": 23.0, "text": " Bye."},
+        ],
+    }
+
+    result = drop_repeats(raw)
+
+    assert [seg["text"] for seg in result["segments"]] == [" Hi.", " Okay.", " Bye."]
+
+
+def test_drop_repeats_measures_gap_from_removed_repeat() -> None:
+    raw = {
+        "text": " Okay. Okay. Bye.",
+        "segments": [
+            {"start": 0.0, "end": 1.0, "text": " Okay."},
+            {"start": 1.0, "end": 20.0, "text": " Okay."},
+            {"start": 20.0, "end": 21.0, "text": " Bye."},
+        ],
+    }
+
+    result = drop_repeats(raw)
+
+    assert [seg["text"] for seg in result["segments"]] == [" Okay.", " Bye."]
