@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import FileUpload from './FileUpload.tsx'
 
 type MaterialsResponse = string[]
 
@@ -14,8 +15,6 @@ export default function MaterialList({ course }: { course: string }) {
   const [materials, setMaterials] = useState(initialMaterials)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
   const materialsUrl = `/api/courses/${encodeURIComponent(course)}/materials`
 
@@ -41,50 +40,17 @@ export default function MaterialList({ course }: { course: string }) {
     }
   }, [materialsUrl, reloadCount])
 
-  async function uploadMaterial(file: File) {
-    setUploading(true)
-    setUploadError('')
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const res = await fetch(materialsUrl, { method: 'POST', body: formData })
-      if (res.status === 201) {
-        setReloadCount((count) => count + 1)
-      } else {
-        setUploadError(uploadErrorMessage(res.status))
-      }
-    } catch {
-      setUploadError('올리지 못했어요')
-    } finally {
-      setUploading(false)
-    }
-  }
-
   return (
     <section className="materials">
       <h3>강의자료</h3>
-      <div className="upload">
-        <label htmlFor="material-upload">PDF 올리기</label>
-        <input
-          id="material-upload"
-          type="file"
-          accept=".pdf"
-          disabled={uploading}
-          onChange={async (event) => {
-            const input = event.target
-            const file = input.files?.[0]
-            if (!file) return
-            await uploadMaterial(file)
-            input.value = ''
-          }}
-        />
-      </div>
-      {uploading && <p className="course-status">올리는 중…</p>}
-      {uploadError && (
-        <p className="course-error" role="alert">
-          {uploadError}
-        </p>
-      )}
+      <FileUpload
+        id="material-upload"
+        label="PDF 올리기"
+        accept=".pdf"
+        url={materialsUrl}
+        errorMessage={uploadErrorMessage}
+        onUploaded={() => setReloadCount((count) => count + 1)}
+      />
       {loadFailed && (
         <p className="course-error" role="alert">
           강의자료를 불러오지 못했어요

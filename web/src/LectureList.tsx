@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import FileUpload from './FileUpload.tsx'
 import MaterialList from './MaterialList.tsx'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
@@ -54,8 +55,6 @@ export default function LectureList({
   const [loadFailed, setLoadFailed] = useState(false)
   const [retryFailed, setRetryFailed] = useState(false)
   const [retryingIds, setRetryingIds] = useState(initialRetrying)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
   const lecturesUrl = `/api/courses/${encodeURIComponent(course)}/lectures`
 
@@ -83,25 +82,6 @@ export default function LectureList({
     }
   }, [lecturesUrl, reloadCount])
 
-  async function uploadLecture(file: File) {
-    setUploading(true)
-    setUploadError('')
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      const res = await fetch(lecturesUrl, { method: 'POST', body: formData })
-      if (res.status === 201) {
-        setReloadCount((count) => count + 1)
-      } else {
-        setUploadError(uploadErrorMessage(res.status))
-      }
-    } catch {
-      setUploadError('올리지 못했어요')
-    } finally {
-      setUploading(false)
-    }
-  }
-
   async function retryLecture(id: string) {
     setRetryingIds((ids) => [...ids, id])
     setRetryFailed(false)
@@ -122,28 +102,14 @@ export default function LectureList({
         <span aria-hidden="true">‹</span> 뒤로
       </button>
       <h2 className="course-name">{course}</h2>
-      <div className="upload">
-        <label htmlFor="lecture-upload">녹음 올리기</label>
-        <input
-          id="lecture-upload"
-          type="file"
-          accept=".m4a,.mp3,.wav,.aac,.webm"
-          disabled={uploading}
-          onChange={async (event) => {
-            const input = event.target
-            const file = input.files?.[0]
-            if (!file) return
-            await uploadLecture(file)
-            input.value = ''
-          }}
-        />
-      </div>
-      {uploading && <p className="course-status">올리는 중…</p>}
-      {uploadError && (
-        <p className="course-error" role="alert">
-          {uploadError}
-        </p>
-      )}
+      <FileUpload
+        id="lecture-upload"
+        label="녹음 올리기"
+        accept=".m4a,.mp3,.wav,.aac,.webm"
+        url={lecturesUrl}
+        errorMessage={uploadErrorMessage}
+        onUploaded={() => setReloadCount((count) => count + 1)}
+      />
       {loadFailed && (
         <p className="course-error" role="alert">
           강의를 불러오지 못했어요

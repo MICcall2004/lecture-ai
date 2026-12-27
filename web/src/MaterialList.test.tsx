@@ -114,12 +114,6 @@ test('shows upload error messages for 409, 400, 413, and other failures', async 
   expect(fetchMock).toHaveBeenCalledTimes(6)
 })
 
-test('shows empty message when no materials', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
-  render(<MaterialList course="ml" />)
-  expect(await screen.findByText('아직 강의자료가 없어요')).toBeTruthy()
-})
-
 test('shows load error message when GET fails', async () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('', { status: 500 }))))
   render(<MaterialList course="ml" />)

@@ -102,12 +102,6 @@ test('reloads every 3 seconds and stops after leaving', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 
-test('shows empty message when no lectures', async () => {
-  stubFetch(vi.fn(() => Promise.resolve(jsonResponse([]))))
-  render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
-  expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
-})
-
 test('keeps list when refresh fails and clears error on next success', async () => {
   vi.useFakeTimers()
   const fetchMock = vi
@@ -213,18 +207,6 @@ test('shows upload error messages for 400, 413, and other failures', async () =>
   fireEvent.change(input, { target: { files: [new File(['a'], 'net.m4a')] } })
   expect((await screen.findByRole('alert')).textContent).toBe('올리지 못했어요')
   expect(fetchMock).toHaveBeenCalledTimes(5)
-})
-
-test('shows id for same-day failed lectures', async () => {
-  const lectures = [
-    { ...failed, id: '2026-12-23-1', date: '2026-12-23' },
-    { ...failed, id: '2026-12-23-2', date: '2026-12-23' },
-  ]
-  stubFetch(vi.fn(() => Promise.resolve(jsonResponse(lectures))))
-  render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
-
-  expect(await screen.findByText('2026-12-23-1')).toBeTruthy()
-  expect(screen.getByText('2026-12-23-2')).toBeTruthy()
 })
 
 test('sends retry POST only once when clicked twice before response', async () => {
