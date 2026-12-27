@@ -341,3 +341,39 @@ def test_get_exam_returns_markdown_and_rejects_invalid_names(tmp_path: Path) -> 
 
     assert client.get("/api/courses/os/exams/notes").status_code == 404
     assert client.get("/api/courses/os/exams/exam-x").status_code == 404
+
+
+def test_serves_built_web_dist_without_shadowing_api(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    (data_dir / "os").mkdir(parents=True)
+    web_dist = tmp_path / "dist"
+    (web_dist / "assets").mkdir(parents=True)
+    (web_dist / "index.html").write_text("<h1>lecture-ai</h1>", encoding="utf-8")
+    (web_dist / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    client = TestClient(create_app(data_dir=data_dir, web_dist=web_dist))
+
+    index = client.get("/")
+    assert index.status_code == 200
+    assert "<h1>lecture-ai</h1>" in index.text
+
+    asset = client.get("/assets/app.js")
+    assert asset.status_code == 200
+    assert "console.log('ok');" in asset.text
+
+    courses = client.get("/api/courses")
+    assert courses.status_code == 200
+    assert courses.json() == ["os"]
+
+
+def test_skips_web_mount_when_index_html_missing(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    web_dist = tmp_path / "empty-dist"
+    web_dist.mkdir()
+
+    client = TestClient(create_app(data_dir=data_dir, web_dist=web_dist))
+
+    assert client.get("/").status_code == 404
+    courses = client.get("/api/courses")
+    assert courses.status_code == 200
+    assert courses.json() == []

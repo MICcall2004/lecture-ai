@@ -7,6 +7,7 @@ import shutil
 import threading
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from lecture_ai import jobs, storage
@@ -18,6 +19,7 @@ DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
 EXAM_NAME_PATTERN = re.compile(r"^exam(-\d{4}-\d{2}-\d{2}(-\d+)?)?$")
 LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+WEB_DIST: Path = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
 class CourseCreate(BaseModel):
@@ -55,7 +57,7 @@ def _lecture_date(lecture_id: str) -> str | None:
     return lecture_id[:10] if DATE_ID_PATTERN.match(lecture_id) else None
 
 
-def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
+def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> FastAPI:
     """과목·강의·강의자료·시험자료 API를 담은 FastAPI 앱을 만든다."""
     app = FastAPI()
     db_path = data_dir / "jobs.db"
@@ -241,5 +243,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
         if not exam_path.is_file():
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
         return {"name": name, "markdown": exam_path.read_text(encoding="utf-8")}
+
+    if (web_dist / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
 
     return app

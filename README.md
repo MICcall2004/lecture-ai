@@ -47,6 +47,17 @@ python -m lecture_ai.cli notes <과목> <이름>          # 녹취록 하나로 
 
 강의자료 PDF를 `data/<과목>/materials/`에 넣으면 노트와 시험자료를 만들 때 용어 교정에 씁니다.
 
+### 웹 화면
+
+```bash
+cd web && npm run build
+python -m lecture_ai.cli serve
+```
+
+- 맥 브라우저에서 `http://127.0.0.1:8000`으로 접속합니다.
+- 폰에서는 맥에서 `tailscale serve --bg 8000`을 실행한 뒤, 폰의 Tailscale 앱에 나오는 맥 주소(`https://<맥이름>.<tailnet>.ts.net`)로 접속합니다.
+- 서버는 `127.0.0.1`에만 열려 있어 같은 와이파이의 다른 기기에서는 접속할 수 없습니다.
+
 ## 폴더 구조
 
 ```
