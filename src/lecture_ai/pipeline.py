@@ -8,14 +8,11 @@ from lecture_ai.notes import generate
 from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir
 from lecture_ai.stt import local_mlx
 
-GLOSSARY_DIR: Path = Path(__file__).resolve().parents[2] / "glossary"
-
 
 def transcribe_course(
     course: str,
     audio_path: Path,
     data_dir: Path = DEFAULT_DATA_DIR,
-    glossary_dir: Path = GLOSSARY_DIR,
 ) -> Path:
     """오디오 파일을 전사해 과목의 transcripts 폴더에 JSON으로 저장한다."""
     output_path = (
@@ -24,10 +21,7 @@ def transcribe_course(
     if output_path.exists():
         raise FileExistsError(output_path)
 
-    candidate = glossary_dir / f"{course}.txt"
-    glossary_path = candidate if candidate.exists() else None
-
-    result = local_mlx.transcribe(audio_path, glossary_path=glossary_path)
+    result = local_mlx.transcribe(audio_path)
     output_path.write_text(
         json.dumps(result, ensure_ascii=False, indent=2),
         encoding="utf-8",

@@ -13,7 +13,6 @@ src/lecture_ai/
   cli.py             # 명령줄 진입점
 web/                 # React(Vite) + 가벼운 TypeScript 화면, Vitest 테스트 (계획: docs/WEB_PLAN.md)
 tests/               # pytest, fixtures/에는 텍스트만 (오디오 금지)
-glossary/            # 과목별 용어집, STT initial_prompt로 사용
 data/<과목>/{audio,transcripts,notes,materials}/  # 사용자 데이터, .gitignore 대상, 절대 수정/삭제 금지
 
 ## 규칙

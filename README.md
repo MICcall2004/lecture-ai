@@ -69,7 +69,6 @@ src/lecture_ai/
   pipeline.py # 과목 단위 처리 (녹음 하나 전사, 새 녹음 일괄 처리)
   cli.py     # 명령줄 진입점
 tests/       # pytest
-glossary/    # 과목별 용어집 (STT 인식률 향상용)
 data/        # 녹음·녹취록·노트 (Git에 올리지 않음)
 docs/        # 인수인계(HANDOFF), 검수 기준(REVIEW), 웹 계획(WEB_PLAN), 화면 시안
 ```
