@@ -34,15 +34,15 @@ def next_lecture_id(audio_dir: Path, today: date) -> str:
     return f"{today}-{n}"
 
 
-def next_exam_name(course_path: Path, today: date) -> str:
+def next_exam_name(used: set[str], today: date) -> str:
     """아직 안 쓴 시험자료 이름(exam, exam-2026-12-28, exam-2026-12-28-2, ...)을 반환한다."""
-    if not (course_path / "exam.md").exists():
+    if "exam" not in used:
         return "exam"
     base = f"exam-{today}"
-    if not (course_path / f"{base}.md").exists():
+    if base not in used:
         return base
     n = 2
-    while (course_path / f"{base}-{n}.md").exists():
+    while f"{base}-{n}" in used:
         n += 1
     return f"{base}-{n}"
 
@@ -64,6 +64,15 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
     upload_lock = threading.Lock()
     exam_lock = threading.Lock()
 
+    def course_path_or_404(course: str) -> Path:
+        course_path = storage.course_dir(course, data_dir)
+        if not course_path.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        return course_path
+
+    def course_jobs(course: str, kind: str) -> list[dict]:
+        return [job for job in jobs.list_jobs(course, db_path=db_path) if job["kind"] == kind]
+
     @app.get("/api/courses")
     def list_courses() -> list[str]:
         if not data_dir.is_dir():
@@ -77,15 +86,10 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.get("/api/courses/{course}/lectures")
     def list_lectures(course: str) -> list[dict[str, str | None]]:
+        course_path_or_404(course)
         audio_dir = storage.get_dir(course, "audio", data_dir)
-        if not audio_dir.parent.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         notes_dir = storage.get_dir(course, "notes", data_dir)
-        latest_jobs = {
-            job["target"]: job
-            for job in jobs.list_jobs(course, db_path=db_path)
-            if job["kind"] == "lecture"
-        }
+        latest_jobs = {job["target"]: job for job in course_jobs(course, "lecture")}
         items = []
         for path in sorted(_audio_files(audio_dir), key=lambda p: p.stem, reverse=True):
             lecture_id = path.stem
@@ -112,9 +116,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.post("/api/courses/{course}/lectures", status_code=201)
     def upload_lecture(course: str, file: UploadFile) -> dict[str, str]:
+        course_path_or_404(course)
         audio_dir = storage.get_dir(course, "audio", data_dir)
-        if not audio_dir.parent.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         ext = Path(file.filename or "").suffix.lower()
         if ext not in LECTURE_EXTENSIONS:
             raise HTTPException(status_code=400, detail="지원하지 않는 파일 형식입니다.")
@@ -152,9 +155,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.get("/api/courses/{course}/materials")
     def list_materials(course: str) -> list[str]:
+        course_path_or_404(course)
         materials_dir = storage.get_dir(course, "materials", data_dir)
-        if not materials_dir.parent.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         if not materials_dir.is_dir():
             return []
         return sorted(
@@ -165,9 +167,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.post("/api/courses/{course}/materials", status_code=201)
     def upload_material(course: str, file: UploadFile) -> dict[str, str]:
+        course_path_or_404(course)
         materials_dir = storage.get_dir(course, "materials", data_dir)
-        if not materials_dir.parent.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         name = Path(file.filename or "").name
         if Path(name).suffix.lower() != ".pdf":
             raise HTTPException(status_code=400, detail="PDF 파일만 올릴 수 있습니다.")
@@ -189,14 +190,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.get("/api/courses/{course}/exams")
     def list_exams(course: str) -> list[dict[str, str | None]]:
-        course_path = storage.course_dir(course, data_dir)
-        if not course_path.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
-        latest_jobs = {
-            job["target"]: job
-            for job in jobs.list_jobs(course, db_path=db_path)
-            if job["kind"] == "exam"
-        }
+        course_path = course_path_or_404(course)
+        latest_jobs = {job["target"]: job for job in course_jobs(course, "exam")}
         file_names = {
             p.stem
             for p in course_path.iterdir()
@@ -211,27 +206,15 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.post("/api/courses/{course}/exams", status_code=202)
     def create_exam(course: str) -> dict[str, str]:
-        course_path = storage.course_dir(course, data_dir)
-        if not course_path.is_dir():
-            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        course_path = course_path_or_404(course)
         notes_dir = storage.get_dir(course, "notes", data_dir)
         if not notes_dir.is_dir() or not any(p.is_file() for p in notes_dir.glob("*.md")):
             raise HTTPException(status_code=400, detail="노트가 없습니다.")
-        today = date.today()
         with exam_lock:
-            used = {
-                job["target"]
-                for job in jobs.list_jobs(course, db_path=db_path)
-                if job["kind"] == "exam"
+            used = {p.stem for p in course_path.glob("exam*.md") if p.is_file()} | {
+                job["target"] for job in course_jobs(course, "exam")
             }
-            name = next_exam_name(course_path, today)
-            if name in used:
-                base = f"exam-{today}"
-                name = base
-                n = 2
-                while name in used or (course_path / f"{name}.md").exists():
-                    name = f"{base}-{n}"
-                    n += 1
+            name = next_exam_name(used, date.today())
             jobs.add_job(course, "exam", name, db_path=db_path)
         return {"name": name}
 
