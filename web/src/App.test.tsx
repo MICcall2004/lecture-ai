@@ -33,3 +33,46 @@ test('opens lectures of selected course and goes back', async () => {
   expect(await screen.findByRole('button', { name: 'ml' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
 })
+
+test('opens lecture note and returns to lecture list on back', async () => {
+  const lecturesUrl = `/api/courses/${encodeURIComponent('영어 회화')}/lectures`
+  const noteUrl = `${lecturesUrl}/2026-12-20-1/note`
+  const fetchMock = vi.fn((url: string) => {
+    if (url === '/api/courses') {
+      return Promise.resolve(new Response(JSON.stringify(['ml', '영어 회화']), { status: 200 }))
+    }
+    if (url === lecturesUrl) {
+      const lectures = [
+        {
+          id: '2026-12-20-1',
+          date: '2026-12-20',
+          title: '운영체제 개요',
+          status: 'done',
+          error: null,
+        },
+      ]
+      return Promise.resolve(new Response(JSON.stringify(lectures), { status: 200 }))
+    }
+    if (url === noteUrl) {
+      const note = {
+        title: '운영체제 개요',
+        markdown: '# 운영체제 개요\n\n프로세스는 실행 중인 프로그램이다.',
+      }
+      return Promise.resolve(new Response(JSON.stringify(note), { status: 200 }))
+    }
+    return Promise.resolve(new Response('', { status: 404 }))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
+  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
+  expect(await screen.findByRole('heading', { name: '운영체제 개요' })).toBeTruthy()
+  expect(screen.getByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+  expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: '운영체제 개요' })).toBeTruthy()
+  expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
+})

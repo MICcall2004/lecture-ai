@@ -37,7 +37,15 @@ function LectureStatus({ lecture }: { lecture: Lecture }) {
   return <div className="l-status run">{runningText(lecture.status)}</div>
 }
 
-export default function LectureList({ course, onBack }: { course: string; onBack: () => void }) {
+export default function LectureList({
+  course,
+  onBack,
+  onOpen,
+}: {
+  course: string
+  onBack: () => void
+  onOpen: (lectureId: string) => void
+}) {
   const initialLectures: Lecture[] = []
   const initialRetrying: string[] = []
   const [lectures, setLectures] = useState(initialLectures)
@@ -155,7 +163,17 @@ export default function LectureList({ course, onBack }: { course: string; onBack
               <li key={lecture.id}>
                 <LectureDate date={lecture.date} />
                 <div>
-                  <div className="l-title">{title}</div>
+                  {lecture.status === 'done' ? (
+                    <button
+                      type="button"
+                      className="l-title"
+                      onClick={() => onOpen(lecture.id)}
+                    >
+                      {title}
+                    </button>
+                  ) : (
+                    <div className="l-title">{title}</div>
+                  )}
                   {title !== lecture.id && (lecture.date === null || lecture.title === null) && (
                     <div className="l-status">{lecture.id}</div>
                   )}

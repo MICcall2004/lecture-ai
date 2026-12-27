@@ -44,10 +44,25 @@ h1 { font-size: 26px; margin: 0 0 24px; letter-spacing: -0.01em; }
 .d-num { font-family: "Noto Serif KR", serif; font-weight: 600; font-size: 20px; line-height: 1.1; }
 .d-mon { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .l-title { font-size: 15px; font-weight: 600; line-height: 1.45; }
+button.l-title { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
 .l-status { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--muted); }
 .l-status.run { color: var(--run-text); }
 .l-status.err { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--err); }
 .l-status.run::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--run); }
 .pill { min-height: 44px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--pill-line); border-radius: 999px; background: transparent; color: var(--pill-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.note { overflow-wrap: break-word; }
+.note h1 { font-size: 22px; line-height: 1.38; margin: 8px 0 16px; letter-spacing: -0.01em; }
+.note h2 { font-size: 18px; line-height: 1.4; margin: 28px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.note h3 { font-size: 16.5px; line-height: 1.45; margin: 22px 0 8px; }
+.note p { font-size: 16.5px; line-height: 1.75; margin: 0 0 14px; }
+.note ul, .note ol { margin: 0 0 14px; padding-left: 22px; }
+.note li { line-height: 1.75; margin-bottom: 6px; }
+.table-scroll { overflow-x: auto; margin: 16px 0; }
+.note table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.note th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 12px 7px 0; border-bottom: 1.5px solid var(--rule-strong); white-space: nowrap; }
+.note td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.note code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; padding: 2px 5px; border-radius: 4px; background: var(--selected); }
+.note pre { overflow-x: auto; margin: 16px 0; padding: 14px 16px; border-radius: 8px; background: var(--selected); line-height: 1.55; }
+.note pre code { padding: 0; background: none; }
 button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
