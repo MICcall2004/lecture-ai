@@ -94,7 +94,6 @@ export default function LectureList({ course, onBack }: { course: string; onBack
   }
 
   async function retryLecture(id: string) {
-    if (retryingIds.includes(id)) return
     setRetryingIds((ids) => [...ids, id])
     setRetryFailed(false)
     try {
@@ -125,11 +124,8 @@ export default function LectureList({ course, onBack }: { course: string; onBack
             const input = event.target
             const file = input.files?.[0]
             if (!file) return
-            try {
-              await uploadLecture(file)
-            } finally {
-              input.value = ''
-            }
+            await uploadLecture(file)
+            input.value = ''
           }}
         />
       </div>
