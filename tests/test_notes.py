@@ -108,6 +108,11 @@ def test_make_notes_raises_when_output_exists(
     assert not called
 
 
+def test_prompt_keeps_first_line_title_rule():
+    lines = generate.PROMPT_PATH.read_text(encoding="utf-8").splitlines()
+    assert any("첫 줄" in line and "`# " in line for line in lines)
+
+
 @pytest.mark.parametrize(
     ("markdown", "expected"),
     [
