@@ -2,20 +2,11 @@ import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-type LectureNote = { title: string | null; markdown: string }
+type Note = { markdown: string }
 
-export default function NoteView({
-  course,
-  lectureId,
-  onBack,
-}: {
-  course: string
-  lectureId: string
-  onBack: () => void
-}) {
+export default function NoteView({ url, onBack }: { url: string; onBack: () => void }) {
   const [status, setStatus] = useState('loading')
   const [markdown, setMarkdown] = useState('')
-  const noteUrl = `/api/courses/${encodeURIComponent(course)}/lectures/${encodeURIComponent(lectureId)}/note`
 
   useEffect(() => {
     let active = true
@@ -23,9 +14,9 @@ export default function NoteView({
     setMarkdown('')
     async function loadNote() {
       try {
-        const res = await fetch(noteUrl)
+        const res = await fetch(url)
         if (!res.ok) throw new Error()
-        const data: LectureNote = await res.json()
+        const data: Note = await res.json()
         if (active) {
           setMarkdown(data.markdown)
           setStatus('ready')
@@ -38,7 +29,7 @@ export default function NoteView({
     return () => {
       active = false
     }
-  }, [noteUrl])
+  }, [url])
 
   return (
     <section>
