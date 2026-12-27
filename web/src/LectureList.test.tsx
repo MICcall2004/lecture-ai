@@ -128,6 +128,11 @@ test('uploads file as FormData and reloads list on 201', async () => {
   await screen.findByText('아직 강의가 없어요')
 
   const input = screen.getByLabelText('녹음 올리기')
+  Object.defineProperty(input, 'value', {
+    value: 'C:\\fakepath\\lecture.m4a',
+    writable: true,
+    configurable: true,
+  })
   const file = new File(['audio'], 'lecture.m4a', { type: 'audio/mp4' })
   fireEvent.change(input, { target: { files: [file] } })
 
