@@ -9,6 +9,7 @@ import time
 import pytest
 
 from lecture_ai import jobs, pipeline, worker
+from lecture_ai.exam import pack
 from lecture_ai.jobs import add_job, list_jobs, set_status
 from lecture_ai.notes import generate
 from lecture_ai.storage import get_dir
@@ -238,3 +239,44 @@ def test_start_worker_continues_after_db_error(
 
     wait_until(lambda: statuses(db_path) == ["done"])
     assert "일꾼 오류: database is locked" in capsys.readouterr().err
+
+
+def test_run_next_processes_exam_job(
+    paths: tuple[Path, Path], calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir, db_path = paths
+    exam_calls: list[tuple[str, Path, str]] = []
+
+    def fake_make_exam_pack(course: str, data_dir: Path, name: str = "exam") -> Path:
+        exam_calls.append((course, data_dir, name))
+        return data_dir / course / f"{name}.md"
+
+    monkeypatch.setattr(pack, "make_exam_pack", fake_make_exam_pack)
+    add_job(COURSE, "exam", "exam-2026-12-28", db_path=db_path)
+
+    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+
+    assert exam_calls == [(COURSE, data_dir, "exam-2026-12-28")]
+    assert calls == []
+    [job] = list_jobs(COURSE, db_path=db_path)
+    assert job["status"] == "done"
+    assert job["error"] is None
+
+
+def test_run_next_records_exam_job_failure(
+    paths: tuple[Path, Path], calls: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir, db_path = paths
+
+    def failing_make_exam_pack(course: str, data_dir: Path, name: str = "exam") -> Path:
+        raise RuntimeError("시험 생성 실패")
+
+    monkeypatch.setattr(pack, "make_exam_pack", failing_make_exam_pack)
+    add_job(COURSE, "exam", "exam", db_path=db_path)
+
+    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+
+    assert calls == []
+    [job] = list_jobs(COURSE, db_path=db_path)
+    assert job["status"] == "failed"
+    assert job["error"] == "RuntimeError: 시험 생성 실패"

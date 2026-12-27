@@ -1,4 +1,4 @@
-"""과목·강의·강의자료 API."""
+"""과목·강의·강의자료·시험자료 API."""
 
 from datetime import date
 from pathlib import Path
@@ -15,6 +15,7 @@ from lecture_ai.storage import DEFAULT_DATA_DIR
 
 COURSE_NAME_PATTERN = r"^[a-z0-9-]+$"
 DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
+EXAM_NAME_PATTERN = re.compile(r"^exam(-\d{4}-\d{2}-\d{2}(-\d+)?)?$")
 LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
@@ -31,6 +32,19 @@ def next_lecture_id(audio_dir: Path, today: date) -> str:
     return f"{today}-{n}"
 
 
+def next_exam_name(course_path: Path, today: date) -> str:
+    """아직 안 쓴 시험자료 이름(exam, exam-2026-12-28, exam-2026-12-28-2, ...)을 반환한다."""
+    if not (course_path / "exam.md").exists():
+        return "exam"
+    base = f"exam-{today}"
+    if not (course_path / f"{base}.md").exists():
+        return base
+    n = 2
+    while (course_path / f"{base}-{n}.md").exists():
+        n += 1
+    return f"{base}-{n}"
+
+
 def _audio_files(audio_dir: Path) -> list[Path]:
     if not audio_dir.is_dir():
         return []
@@ -42,10 +56,11 @@ def _lecture_date(lecture_id: str) -> str | None:
 
 
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
-    """과목·강의·강의자료 API를 담은 FastAPI 앱을 만든다."""
+    """과목·강의·강의자료·시험자료 API를 담은 FastAPI 앱을 만든다."""
     app = FastAPI()
     db_path = data_dir / "jobs.db"
     upload_lock = threading.Lock()
+    exam_lock = threading.Lock()
 
     @app.get("/api/courses")
     def list_courses() -> list[str]:
@@ -169,5 +184,62 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             target.unlink(missing_ok=True)
             raise
         return {"name": name}
+
+    @app.get("/api/courses/{course}/exams")
+    def list_exams(course: str) -> list[dict[str, str | None]]:
+        course_path = storage.course_dir(course, data_dir)
+        if not course_path.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        latest_jobs = {
+            job["target"]: job
+            for job in jobs.list_jobs(course, db_path=db_path)
+            if job["kind"] == "exam"
+        }
+        file_names = {
+            p.stem
+            for p in course_path.iterdir()
+            if p.is_file() and p.suffix == ".md" and EXAM_NAME_PATTERN.fullmatch(p.stem)
+        }
+        items = []
+        for name in sorted(file_names | latest_jobs.keys(), reverse=True):
+            job = latest_jobs.get(name)
+            status, error = (job["status"], job["error"]) if job is not None else ("done", None)
+            items.append({"name": name, "status": status, "error": error})
+        return items
+
+    @app.post("/api/courses/{course}/exams", status_code=202)
+    def create_exam(course: str) -> dict[str, str]:
+        course_path = storage.course_dir(course, data_dir)
+        if not course_path.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        notes_dir = storage.get_dir(course, "notes", data_dir)
+        if not notes_dir.is_dir() or not any(p.is_file() for p in notes_dir.glob("*.md")):
+            raise HTTPException(status_code=400, detail="노트가 없습니다.")
+        today = date.today()
+        with exam_lock:
+            used = {
+                job["target"]
+                for job in jobs.list_jobs(course, db_path=db_path)
+                if job["kind"] == "exam"
+            }
+            name = next_exam_name(course_path, today)
+            if name in used:
+                base = f"exam-{today}"
+                name = base
+                n = 2
+                while name in used or (course_path / f"{name}.md").exists():
+                    name = f"{base}-{n}"
+                    n += 1
+            jobs.add_job(course, "exam", name, db_path=db_path)
+        return {"name": name}
+
+    @app.get("/api/courses/{course}/exams/{name}")
+    def get_exam(course: str, name: str) -> dict[str, str]:
+        if not EXAM_NAME_PATTERN.fullmatch(name):
+            raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
+        exam_path = storage.course_dir(course, data_dir) / f"{name}.md"
+        if not exam_path.is_file():
+            raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
+        return {"name": name, "markdown": exam_path.read_text(encoding="utf-8")}
 
     return app

@@ -274,3 +274,70 @@ def test_materials_missing_course_returns_404(tmp_path: Path) -> None:
         client.post("/api/courses/missing/materials", files={"file": ("week1.pdf", b"pdf")}).status_code
         == 404
     )
+
+
+def test_create_exam_generates_unique_names_and_queues_jobs(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text("# 노트", encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    today = date.today()
+    expected_names = ["exam", f"exam-{today}", f"exam-{today}-2"]
+    for expected in expected_names:
+        response = client.post("/api/courses/os/exams")
+        assert response.status_code == 202
+        assert response.json() == {"name": expected}
+
+    queued = jobs.list_jobs("os", db_path=data_dir / "jobs.db")
+    assert [(job["kind"], job["target"], job["status"]) for job in queued] == [
+        ("exam", name, "queued") for name in expected_names
+    ]
+
+
+def test_create_exam_rejects_missing_notes_or_course(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    no_notes = client.post("/api/courses/os/exams")
+    assert no_notes.status_code == 400
+    assert no_notes.json()["detail"] == "노트가 없습니다."
+    assert jobs.list_jobs("os", db_path=data_dir / "jobs.db") == []
+
+    assert client.post("/api/courses/missing/exams").status_code == 404
+    assert client.get("/api/courses/missing/exams").status_code == 404
+
+
+def test_list_exams_combines_files_and_jobs(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "exam.md").write_text("# 시험공부", encoding="utf-8")
+    db_path = data_dir / "jobs.db"
+    job_id = jobs.add_job("os", "exam", "exam-2026-12-27", db_path=db_path)
+    jobs.set_status(job_id, "failed", error="LLM 실패", db_path=db_path)
+
+    client = TestClient(create_app(data_dir=data_dir))
+    response = client.get("/api/courses/os/exams")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"name": "exam-2026-12-27", "status": "failed", "error": "LLM 실패"},
+        {"name": "exam", "status": "done", "error": None},
+    ]
+
+
+def test_get_exam_returns_markdown_and_rejects_invalid_names(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    markdown = "# 시험공부\n\n핵심 정리"
+    (data_dir / "os" / "exam.md").write_text(markdown, encoding="utf-8")
+    (data_dir / "os" / "notes.md").write_text("not an exam", encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    ok = client.get("/api/courses/os/exams/exam")
+    assert ok.status_code == 200
+    assert ok.json() == {"name": "exam", "markdown": markdown}
+
+    assert client.get("/api/courses/os/exams/notes").status_code == 404
+    assert client.get("/api/courses/os/exams/exam-x").status_code == 404

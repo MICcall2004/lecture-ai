@@ -69,11 +69,11 @@ def test_missing_db_returns_empty_results(tmp_path: Path) -> None:
 
 def test_requeue_interrupted_only_resets_running_jobs(tmp_path: Path) -> None:
     db_path = tmp_path / "jobs.db"
-    for status in ["transcribing", "writing_notes", "done", "failed"]:
+    for status in ["transcribing", "writing_notes", "writing_exam", "done", "failed"]:
         job_id = add_job("bio101", "lecture", status, db_path=db_path)
         set_status(job_id, status, db_path=db_path)
 
     requeue_interrupted(db_path=db_path)
 
     statuses = [job["status"] for job in list_jobs("bio101", db_path=db_path)]
-    assert statuses == ["queued", "queued", "done", "failed"]
+    assert statuses == ["queued", "queued", "queued", "done", "failed"]
