@@ -62,7 +62,9 @@ def test_main_exam_calls_make_exam_pack(
 
 
 def test_main_process_calls_process_course(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ):
     recorded: list[str] = []
 
@@ -76,6 +78,7 @@ def test_main_process_calls_process_course(
 
     assert exit_code == 0
     assert recorded == ["eng"]
+    assert capsys.readouterr().out == f"{tmp_path / 'lec1.md'}\n"
 
 
 def test_port_in_use_detects_listening_socket():
