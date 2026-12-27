@@ -25,15 +25,10 @@ def _validate_subdir(subdir: str) -> str:
 def course_dir(
     course: str,
     data_dir: Path | str = DEFAULT_DATA_DIR,
-    *,
-    create: bool = False,
 ) -> Path:
     """과목 루트 경로(data/<과목>)를 반환한다."""
     _validate_course(course)
-    path = Path(data_dir) / course
-    if create:
-        path.mkdir(parents=True, exist_ok=True)
-    return path
+    return Path(data_dir) / course
 
 
 def get_dir(

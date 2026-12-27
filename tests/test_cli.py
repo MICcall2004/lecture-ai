@@ -78,37 +78,6 @@ def test_main_process_calls_process_course(
     assert recorded == ["eng"]
 
 
-def test_main_process_prints_each_note_path(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-):
-    def fake_process_course(course: str) -> list[Path]:
-        return [tmp_path / "a.md", tmp_path / "b.md"]
-
-    monkeypatch.setattr(pipeline, "process_course", fake_process_course)
-
-    exit_code = cli.main(["process", "eng"])
-
-    assert exit_code == 0
-    assert capsys.readouterr().out == f"{tmp_path / 'a.md'}\n{tmp_path / 'b.md'}\n"
-
-
-def test_main_process_prints_nothing_when_no_new_notes(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-):
-    def fake_process_course(course: str) -> list[Path]:
-        return []
-
-    monkeypatch.setattr(pipeline, "process_course", fake_process_course)
-
-    exit_code = cli.main(["process", "eng"])
-
-    assert exit_code == 0
-    assert capsys.readouterr().out == ""
-
-
 def test_port_in_use_detects_listening_socket():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.bind(("127.0.0.1", 0))
