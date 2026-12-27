@@ -50,6 +50,10 @@ button.l-title { display: flex; align-items: center; width: 100%; min-height: 44
 .l-status.err { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--err); }
 .l-status.run::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--run); }
 .pill { min-height: 44px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--pill-line); border-radius: 999px; background: transparent; color: var(--pill-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.materials { margin-top: 32px; }
+.materials h3 { margin: 0 0 12px; font-size: 18px; }
+.material-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.material-list li { padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 15px; overflow-wrap: anywhere; }
 .note { overflow-wrap: break-word; }
 .note h1 { font-size: 22px; line-height: 1.38; margin: 8px 0 16px; letter-spacing: -0.01em; }
 .note h2 { font-size: 18px; line-height: 1.4; margin: 28px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
