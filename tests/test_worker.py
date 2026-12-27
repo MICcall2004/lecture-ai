@@ -2,12 +2,13 @@
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
+import sqlite3
 import threading
 import time
 
 import pytest
 
-from lecture_ai import pipeline, worker
+from lecture_ai import jobs, pipeline, worker
 from lecture_ai.jobs import add_job, list_jobs, set_status
 from lecture_ai.notes import generate
 from lecture_ai.storage import get_dir
@@ -209,3 +210,31 @@ def test_start_worker_resumes_interrupted_job(
     start()
 
     wait_until(lambda: statuses(db_path) == ["done"])
+
+
+def test_start_worker_continues_after_db_error(
+    paths: tuple[Path, Path],
+    start: Callable[[], list[bool]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    data_dir, db_path = paths
+    write_audio(data_dir, f"{TARGET}.m4a")
+    add_job(COURSE, "lecture", TARGET, db_path=db_path)
+
+    real_next_queued = jobs.next_queued
+    failed_once = False
+
+    def flaky_next_queued(path: Path = jobs.DEFAULT_DB_PATH) -> dict | None:
+        nonlocal failed_once
+        if not failed_once:
+            failed_once = True
+            raise sqlite3.OperationalError("database is locked")
+        return real_next_queued(path)
+
+    monkeypatch.setattr(jobs, "next_queued", flaky_next_queued)
+
+    start()
+
+    wait_until(lambda: statuses(db_path) == ["done"])
+    assert "일꾼 오류: database is locked" in capsys.readouterr().err

@@ -2,10 +2,17 @@
 
 import argparse
 from pathlib import Path
+import socket
 
 from lecture_ai import pipeline, worker
 from lecture_ai.exam import pack
 from lecture_ai.notes import generate
+
+
+def port_in_use(port: int) -> bool:
+    """127.0.0.1의 그 포트에 이미 서버가 떠 있으면 True를 반환한다."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        return sock.connect_ex(("127.0.0.1", port)) == 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,6 +38,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.command == "serve":
+        if port_in_use(8000):
+            print("이미 serve가 실행 중입니다")
+            return 1
         import uvicorn
         from lecture_ai import api
 
