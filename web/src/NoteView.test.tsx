@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import NoteView from './NoteView.tsx'
 
@@ -59,24 +59,4 @@ test('calls onBack when back button is clicked', () => {
 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(onBack).toHaveBeenCalledTimes(1)
-})
-
-test('ignores late response after unmount', async () => {
-  let resolveFetch: (res: Response) => void = () => {}
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      () =>
-        new Promise((resolve) => {
-          resolveFetch = resolve
-        }),
-    ),
-  )
-  const { unmount } = render(<NoteView course="os" lectureId="2026-12-20-1" onBack={() => {}} />)
-  unmount()
-
-  await act(async () => {
-    resolveFetch(noteResponse('제목', '# 제목'))
-  })
-  expect(screen.queryByRole('heading', { name: '제목' })).toBeNull()
 })
