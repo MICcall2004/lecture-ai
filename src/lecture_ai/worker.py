@@ -1,6 +1,7 @@
 """대기열의 강의 작업을 꺼내 녹취록과 노트를 만드는 백그라운드 일꾼."""
 
 from pathlib import Path
+import sys
 import threading
 import time
 
@@ -51,7 +52,12 @@ def start_worker(
 
     def loop() -> None:
         while True:
-            if not run_next(data_dir=data_dir, db_path=db_path):
+            try:
+                worked = run_next(data_dir=data_dir, db_path=db_path)
+            except Exception as error:
+                print(f"일꾼 오류: {error}", file=sys.stderr)
+                worked = False
+            if not worked:
                 time.sleep(IDLE_SECONDS)
 
     thread = threading.Thread(target=loop, daemon=True)
