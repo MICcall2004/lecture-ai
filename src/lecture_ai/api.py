@@ -1,4 +1,4 @@
-"""과목·강의 API."""
+"""과목·강의·강의자료 API."""
 
 from datetime import date
 from pathlib import Path
@@ -42,7 +42,7 @@ def _lecture_date(lecture_id: str) -> str | None:
 
 
 def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
-    """과목·강의 API를 담은 FastAPI 앱을 만든다."""
+    """과목·강의·강의자료 API를 담은 FastAPI 앱을 만든다."""
     app = FastAPI()
     db_path = data_dir / "jobs.db"
     upload_lock = threading.Lock()
@@ -132,5 +132,42 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR) -> FastAPI:
             raise HTTPException(status_code=404, detail="노트를 찾을 수 없습니다.")
         markdown = note_path.read_text(encoding="utf-8")
         return {"title": note_title(markdown), "markdown": markdown}
+
+    @app.get("/api/courses/{course}/materials")
+    def list_materials(course: str) -> list[str]:
+        materials_dir = storage.get_dir(course, "materials", data_dir)
+        if not materials_dir.parent.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        if not materials_dir.is_dir():
+            return []
+        return sorted(
+            p.name
+            for p in materials_dir.iterdir()
+            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() == ".pdf"
+        )
+
+    @app.post("/api/courses/{course}/materials", status_code=201)
+    def upload_material(course: str, file: UploadFile) -> dict[str, str]:
+        materials_dir = storage.get_dir(course, "materials", data_dir)
+        if not materials_dir.parent.is_dir():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        name = Path(file.filename or "").name
+        if Path(name).suffix.lower() != ".pdf":
+            raise HTTPException(status_code=400, detail="PDF 파일만 올릴 수 있습니다.")
+        if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
+        materials_dir.mkdir(parents=True, exist_ok=True)
+        target = materials_dir / name
+        try:
+            target.touch(exist_ok=False)
+        except FileExistsError:
+            raise HTTPException(status_code=409, detail="같은 이름의 파일이 이미 있습니다.")
+        try:
+            with target.open("wb") as out:
+                shutil.copyfileobj(file.file, out)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+        return {"name": name}
 
     return app
