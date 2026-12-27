@@ -16,6 +16,16 @@ function jsonResponse(data: object) {
   return new Response(JSON.stringify(data), { status: 200 })
 }
 
+function stubFetch(handler: (url: string, init?: RequestInit) => Promise<Response>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url.endsWith('/materials')) return Promise.resolve(jsonResponse([]))
+      return init === undefined ? handler(url) : handler(url, init)
+    }),
+  )
+}
+
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
@@ -32,7 +42,7 @@ test('shows text for each status and retry only for failed', async () => {
     { ...done, id: 'week 4', date: null, title: null },
     { ...failed, id: 'week 3', date: null },
   ]
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(lectures))))
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse(lectures))))
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
   expect(screen.getByText('불러오는 중…')).toBeTruthy()
 
@@ -55,7 +65,7 @@ test('retry sends request and reloads list right away', async () => {
     .mockResolvedValueOnce(new Response('', { status: 500 }))
     .mockResolvedValueOnce(new Response('', { status: 202 }))
     .mockResolvedValueOnce(jsonResponse([{ ...queued, id: 'week 3' }]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="영어" onBack={() => {}} onOpen={() => {}} />)
 
   fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }))
@@ -77,7 +87,7 @@ test('reloads every 3 seconds and stops after leaving', async () => {
     .fn()
     .mockResolvedValueOnce(jsonResponse([queued]))
     .mockResolvedValueOnce(jsonResponse([done]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   const { unmount } = render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
   await act(() => vi.advanceTimersByTimeAsync(2999))
   expect(screen.getByText('대기 중')).toBeTruthy()
@@ -93,7 +103,7 @@ test('reloads every 3 seconds and stops after leaving', async () => {
 })
 
 test('shows empty message when no lectures', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse([]))))
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
   expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
 })
@@ -105,7 +115,7 @@ test('keeps list when refresh fails and clears error on next success', async () 
     .mockResolvedValueOnce(jsonResponse([done]))
     .mockResolvedValueOnce(new Response('', { status: 500 }))
     .mockResolvedValueOnce(jsonResponse([done]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
 
   await act(() => vi.advanceTimersByTimeAsync(3000))
@@ -123,7 +133,7 @@ test('uploads file as FormData and reloads list on 201', async () => {
     .mockResolvedValueOnce(jsonResponse([]))
     .mockResolvedValueOnce(new Response(JSON.stringify({ id: '2026-12-01-1' }), { status: 201 }))
     .mockResolvedValueOnce(jsonResponse([queued]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="영어" onBack={() => {}} onOpen={() => {}} />)
   await screen.findByText('아직 강의가 없어요')
 
@@ -160,7 +170,7 @@ test('shows uploading text and disables input while POST is pending', async () =
         }),
     )
     .mockResolvedValueOnce(jsonResponse([queued]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
   await screen.findByText('아직 강의가 없어요')
 
@@ -186,7 +196,7 @@ test('shows upload error messages for 400, 413, and other failures', async () =>
     .mockResolvedValueOnce(new Response('', { status: 413 }))
     .mockResolvedValueOnce(new Response('', { status: 500 }))
     .mockRejectedValueOnce(new Error('network'))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
   await screen.findByText('아직 강의가 없어요')
 
@@ -210,7 +220,7 @@ test('shows id for same-day failed lectures', async () => {
     { ...failed, id: '2026-12-23-1', date: '2026-12-23' },
     { ...failed, id: '2026-12-23-2', date: '2026-12-23' },
   ]
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(lectures))))
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse(lectures))))
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
 
   expect(await screen.findByText('2026-12-23-1')).toBeTruthy()
@@ -229,7 +239,7 @@ test('sends retry POST only once when clicked twice before response', async () =
         }),
     )
     .mockResolvedValueOnce(jsonResponse([queued]))
-  vi.stubGlobal('fetch', fetchMock)
+  stubFetch(fetchMock)
   render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
 
   const button = await screen.findByRole('button', { name: '다시 시도' })
@@ -251,7 +261,7 @@ test('opens done lecture on title button click while failed and queued titles ar
     { ...failed, id: '2026-12-19-1', date: '2026-12-19' },
     { ...queued, id: '2026-12-18-1', date: '2026-12-18' },
   ]
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(lectures))))
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse(lectures))))
   const onOpen = vi.fn()
   render(<LectureList course="os" onBack={() => {}} onOpen={onOpen} />)
 
@@ -259,4 +269,10 @@ test('opens done lecture on title button click while failed and queued titles ar
   expect(onOpen).toHaveBeenCalledWith('2026-12-20-1')
   expect(screen.queryByRole('button', { name: '처리 실패' })).toBeNull()
   expect(screen.queryByRole('button', { name: '처리 중' })).toBeNull()
+})
+
+test('shows materials heading on lecture list screen', async () => {
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse([]))))
+  render(<LectureList course="ml" onBack={() => {}} onOpen={() => {}} />)
+  expect(await screen.findByRole('heading', { name: '강의자료' })).toBeTruthy()
 })

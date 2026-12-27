@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import MaterialList from './MaterialList.tsx'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 
@@ -194,6 +195,7 @@ export default function LectureList({
           })}
         </ol>
       )}
+      <MaterialList course={course} />
     </section>
   )
 }
