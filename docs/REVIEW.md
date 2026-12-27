@@ -4,7 +4,7 @@
 
 ## 실행 (리드)
 ```bash
-hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude "<지시>" --disallowedTools "Edit,Write,NotebookEdit" --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment <PR번호>:*),Bash(hc send <리드ID>:*)"
+hc run --bg --name review-<PR번호> --cwd <그 PR의 worktree> claude "<지시>" --model claude-sonnet-5-6 --effort medium --disallowedTools "Edit,Write,NotebookEdit" --allowedTools "Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment <PR번호>:*),Bash(hc send <리드ID>:*)"
 ```
 지시에 넣는 것: PR 번호, 리드 터미널 ID, 승인된 함수 시그니처와 테스트 케이스, 수정 가능했던 파일 범위, "`docs/REVIEW.md`를 읽고 따른다".
 지시는 `claude` 바로 뒤에 둔다. 옵션 뒤에 두면 `--disallowedTools`의 값으로 읽혀 지시가 사라진다.
