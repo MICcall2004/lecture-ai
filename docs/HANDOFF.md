@@ -71,12 +71,14 @@
   - API 서버는 `kill -INT`로 끈다(2026-12-27). 이유: 기본 `kill`(SIGTERM)은 임시 폴더를 남긴다(PR #65 검수에서 확인)
   - 실행 시점은 `CLAUDE.md` 12번에 적었다
   - 결과는 PR에 `verify: 통과` 코멘트로 남긴다(2026-12-28). 이유: 머지 워커가 이 코멘트를 머지 조건으로 본다
-- 남은 이슈를 끝까지 진행하는 동안 머지 워커(scratchpad의 `merge_bot.py`, hc 워커)가 머지한다(2026-12-28 사용자 지시)
+- 남은 이슈를 끝까지 진행하는 동안 머지 워커(scratchpad의 `merge_bot.py`, hc 워커)가 머지했다(2026-12-28 사용자 지시, 이슈 0개가 된 뒤 종료. 다시 쓸 때는 사용자 지시가 필요하다)
   - 조건: CI `test` 통과, 최신 커밋 뒤의 `검수: 통과` 코멘트, `web/`·`api.py`·`worker.py`를 바꾼 PR은 `verify: 통과` 코멘트까지. `docs/` 브랜치는 CI 자동 머지에 맡긴다
   - 이유: 사용자가 이해 확인(퀴즈)을 머지 뒤 설명 페이지로 하기로 했다. 품질 관문(검수, CI, 직접 확인)은 그대로 둔다
 - STT 끝 환각은 글자가 아니라 시간 간격으로 판단한다(2026-12-28). 이유: 실제 녹음은 ` you`, 합성 실험은 `Thank you.`로 글자가 달랐지만 둘 다 앞 말과 15~20초 떨어져 있었다. mlx의 `hallucination_silence_threshold`는 효과가 없고 2배 안팎 느렸다
 - 용어 교정은 용어집이 아니라 노트 단계의 강의자료 PDF로 한다(2026-12-28). 이유: 사람이 미리 쓰는 입력을 없애는 목표에 맞고, 실제 Gemini로 Jeffrey → Geoffrey 교정을 확인했다
 - 폰 접속은 서버를 `127.0.0.1`에 둔 채 `tailscale serve`로 한다(2026-12-28). 이유: 로그인이 없어 `0.0.0.0`으로 열면 같은 와이파이의 누구나 쓸 수 있다
+- 구조 다이어트(#51)에서 CLI 4명령·`process_course`와 `writing_exam`·`updated_at`은 유지한다(2026-12-28). 이유: CLI는 "audio/에 넣고 명령 하나" 목표이자 노트를 다시 만드는 유일한 방법이고, 두 값은 끊긴 시험 작업 복구와 실패 시각 확인에 쓴다
+- 노트 지시문은 분량을 줄여도 사람 이름, 논문·제품 이름은 본문에 남긴다(2026-12-28, #90). 이유: 분량 15% 규칙 뒤 전체 흐름 테스트에서 Lamport, Castro, Liskov가 본문에서 빠졌다
 
 ## 진행 상황
 - [x] 프로젝트 구조, 하네스(AGENTS.md, CLAUDE.md, 훅 2종)
@@ -130,11 +132,16 @@
 - [x] feat/serve-web (PR #82): `web/dist`가 있으면 서버가 화면도 내보냄. 폰은 `tailscale serve --bg 8000`
 - [x] feat/web-materials (PR #83), feat/web-exams (PR #84): 강의자료·시험자료 화면, `NoteView({ url, onBack })`로 노트와 시험자료를 함께 읽음(#48)
 - [x] 2026-12-28 웹 계획 첫 버전 기능 완성. 합친 main에서 pytest 116, npm test 37, 빌드 통과
+- [x] docs/handoff-web-done (PR #85): verify 확인 항목 1~10, README `npm ci`
+- [x] 구조 다이어트 #51: refactor/api-dedupe (PR #86, -17줄), refactor/web-dedupe (PR #87, `FileUpload.tsx`, App `noteUrl` 하나), refactor/remove-glossary (PR #88, `transcribe(audio_path)`), refactor/test-dedupe (PR #89)
+- [x] 2026-12-28 전체 흐름 테스트: 합성 강의 2개(76초, 56초) + 용어 PDF로 웹에서 올리기 → 진짜 일꾼(mlx STT, Gemini 노트 2번) → 시험자료(Gemini 1번) → 읽기까지 통과. 강의당 약 30초, 시험자료 약 40초. PDF로 Angaro → Ongaro, EPD → etcd 교정. 결과물은 로컬 `~/lecture-ai-explanations/2026-12-28-e2e/`
+- [x] feat/notes-names (PR #91): 노트 본문에 고유명사 남기기(#90)
+- [x] 2026-12-28 열린 이슈 0개, 열린 PR 0개. main에서 pytest 109, npm test 34, 빌드 통과
 
 ## 다음 작업
-1. #51 구조 다이어트 검토: 읽기 전용 검토 워커의 목록(이슈 코멘트)대로 줄이는 PR
-2. 폰에서 `tailscale serve --bg 8000`으로 실제 접속 확인(사용자)
-3. 실제 수업 녹음으로 웹에서 올리기 → 노트 → 시험자료까지 한 번 돌려 보기(사용자)
+1. 폰에서 `tailscale serve --bg 8000`으로 실제 접속 확인(사용자)
+2. 실제 수업 녹음으로 웹에서 한 번 돌려 보기(사용자). 노트 분량(15%)과 고유명사 규칙이 긴 강의에서도 맞는지 본다
+3. 설명 페이지(`~/lecture-ai-explanations/2026-12-28-*.html`)로 이번에 머지된 코드 이해 확인(사용자)
 
 ## 알려진 문제
 GitHub Issues의 bug 라벨로 옮겼다(2026-12-25). 새 문제도 이슈로 만든다.
