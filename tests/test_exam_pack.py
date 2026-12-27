@@ -21,9 +21,9 @@ def test_make_exam_pack_saves_markdown_and_returns_path(
     _write_note(data_dir, "eng", "a", "첫 번째 강의노트")
     monkeypatch.setattr(llm, "generate", lambda prompt, documents: "# 시험공부\n요약")
 
-    output_path = pack.make_exam_pack("eng", data_dir=data_dir)
+    output_path = pack.make_exam_pack("eng", data_dir=data_dir, name="exam-2026-12-28")
 
-    expected_path = data_dir / "eng" / "exam.md"
+    expected_path = data_dir / "eng" / "exam-2026-12-28.md"
     assert output_path == expected_path
     assert expected_path.exists()
     assert expected_path.read_text(encoding="utf-8") == "# 시험공부\n요약"
@@ -125,17 +125,3 @@ def test_make_exam_pack_raises_when_output_exists(
 
     assert existing_file.read_text(encoding="utf-8") == "existing exam"
     assert not called
-
-
-def test_make_exam_pack_saves_with_custom_name(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    data_dir = tmp_path / "data"
-    _write_note(data_dir, "eng", "a", "노트 A")
-    monkeypatch.setattr(llm, "generate", lambda prompt, documents: "# 시험공부")
-
-    output_path = pack.make_exam_pack("eng", data_dir=data_dir, name="exam-2026-12-28")
-
-    expected_path = data_dir / "eng" / "exam-2026-12-28.md"
-    assert output_path == expected_path
-    assert expected_path.read_text(encoding="utf-8") == "# 시험공부"

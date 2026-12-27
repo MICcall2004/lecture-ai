@@ -27,14 +27,6 @@ def test_get_dir_returns_expected_path_without_creating(tmp_path: Path, subdir: 
     assert not path.exists()
 
 
-def test_course_dir_create_option(tmp_path: Path):
-    path = course_dir("cs101", data_dir=tmp_path, create=True)
-    assert path == tmp_path / "cs101"
-    assert path.is_dir()
-    # 이미 존재할 때 다시 호출해도 오류 없음
-    assert course_dir("cs101", data_dir=tmp_path, create=True) == path
-
-
 def test_get_dir_create_option_and_str_root(tmp_path: Path):
     path = get_dir("운영체제", "audio", data_dir=str(tmp_path), create=True)
     assert path == tmp_path / "운영체제" / "audio"

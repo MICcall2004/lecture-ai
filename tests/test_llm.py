@@ -45,15 +45,11 @@ def test_generate_returns_response_text(monkeypatch: pytest.MonkeyPatch) -> None
     assert result == "# 강의노트\n내용"
 
 
-def test_generate_raises_when_response_text_is_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    _patch_genai(monkeypatch, None)
-
-    with pytest.raises(RuntimeError):
-        llm.generate("정리해줘", [])
-
-
-def test_generate_raises_when_response_text_is_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    _patch_genai(monkeypatch, "")
+@pytest.mark.parametrize("response_text", [None, ""])
+def test_generate_raises_when_response_text_is_missing(
+    monkeypatch: pytest.MonkeyPatch, response_text: str | None
+) -> None:
+    _patch_genai(monkeypatch, response_text)
 
     with pytest.raises(RuntimeError):
         llm.generate("정리해줘", [])
