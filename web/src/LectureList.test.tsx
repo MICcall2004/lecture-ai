@@ -37,11 +37,11 @@ test('shows text for each status and retry only for failed', async () => {
   expect(screen.getByText('불러오는 중…')).toBeTruthy()
 
   expect((await screen.findAllByRole('listitem')).map((item) => item.textContent)).toEqual([
-    '2112월처리 중대기 중',
-    '2012월처리 중전사 중',
-    '1912월처리 중노트 생성 중',
+    '2112월처리 중2026-12-21-1대기 중',
+    '2012월처리 중2026-12-20-1전사 중',
+    '1912월처리 중2026-12-19-1노트 생성 중',
     '1812월경사 하강법노트 완료',
-    '112월처리 실패Gemini 응답 없음다시 시도',
+    '112월처리 실패2026-12-01-1Gemini 응답 없음다시 시도',
     'week 4노트 완료',
     '처리 실패week 3Gemini 응답 없음다시 시도',
   ])
@@ -115,4 +115,127 @@ test('keeps list when refresh fails and clears error on next success', async () 
   await act(() => vi.advanceTimersByTimeAsync(3000))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByText('경사 하강법')).toBeTruthy()
+})
+
+test('uploads file as FormData and reloads list on 201', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse([]))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ id: '2026-12-01-1' }), { status: 201 }))
+    .mockResolvedValueOnce(jsonResponse([queued]))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<LectureList course="영어" onBack={() => {}} />)
+  await screen.findByText('아직 강의가 없어요')
+
+  const input = screen.getByLabelText('녹음 올리기')
+  const file = new File(['audio'], 'lecture.m4a', { type: 'audio/mp4' })
+  fireEvent.change(input, { target: { files: [file] } })
+
+  expect(await screen.findByText('대기 중')).toBeTruthy()
+  const lecturesUrl = `/api/courses/${encodeURIComponent('영어')}/lectures`
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  const [url, init] = fetchMock.mock.calls[1]
+  expect(url).toBe(lecturesUrl)
+  expect(init.method).toBe('POST')
+  expect(init.body).toBeInstanceOf(FormData)
+  expect(init.body.get('file')).toBe(file)
+  expect(fetchMock).toHaveBeenNthCalledWith(3, lecturesUrl)
+  expect(input).toHaveProperty('value', '')
+})
+
+test('shows uploading text and disables input while POST is pending', async () => {
+  let resolveUpload: (res: Response) => void = () => {}
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse([]))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveUpload = resolve
+        }),
+    )
+    .mockResolvedValueOnce(jsonResponse([queued]))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<LectureList course="ml" onBack={() => {}} />)
+  await screen.findByText('아직 강의가 없어요')
+
+  const input = screen.getByLabelText('녹음 올리기')
+  fireEvent.change(input, { target: { files: [new File(['a'], 'lecture.m4a')] } })
+
+  expect(screen.getByText('올리는 중…')).toBeTruthy()
+  expect(input).toHaveProperty('disabled', true)
+
+  await act(async () => {
+    resolveUpload(new Response(JSON.stringify({ id: '2026-12-01-1' }), { status: 201 }))
+  })
+  expect(await screen.findByText('대기 중')).toBeTruthy()
+  expect(screen.queryByText('올리는 중…')).toBeNull()
+  expect(input).toHaveProperty('disabled', false)
+})
+
+test('shows upload error messages for 400, 413, and other failures', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse([]))
+    .mockResolvedValueOnce(new Response('', { status: 400 }))
+    .mockResolvedValueOnce(new Response('', { status: 413 }))
+    .mockResolvedValueOnce(new Response('', { status: 500 }))
+    .mockRejectedValueOnce(new Error('network'))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<LectureList course="ml" onBack={() => {}} />)
+  await screen.findByText('아직 강의가 없어요')
+
+  const input = screen.getByLabelText('녹음 올리기')
+  fireEvent.change(input, { target: { files: [new File(['a'], 'bad.txt')] } })
+  expect((await screen.findByRole('alert')).textContent).toBe('지원하지 않는 파일 형식이에요')
+
+  fireEvent.change(input, { target: { files: [new File(['a'], 'big.m4a')] } })
+  expect((await screen.findByRole('alert')).textContent).toBe('파일이 너무 커요(500MB까지)')
+
+  fireEvent.change(input, { target: { files: [new File(['a'], 'fail.m4a')] } })
+  expect((await screen.findByRole('alert')).textContent).toBe('올리지 못했어요')
+
+  fireEvent.change(input, { target: { files: [new File(['a'], 'net.m4a')] } })
+  expect((await screen.findByRole('alert')).textContent).toBe('올리지 못했어요')
+  expect(fetchMock).toHaveBeenCalledTimes(5)
+})
+
+test('shows id for same-day failed lectures', async () => {
+  const lectures = [
+    { ...failed, id: '2026-12-23-1', date: '2026-12-23' },
+    { ...failed, id: '2026-12-23-2', date: '2026-12-23' },
+  ]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(lectures))))
+  render(<LectureList course="ml" onBack={() => {}} />)
+
+  expect(await screen.findByText('2026-12-23-1')).toBeTruthy()
+  expect(screen.getByText('2026-12-23-2')).toBeTruthy()
+})
+
+test('sends retry POST only once when clicked twice before response', async () => {
+  let resolveRetry: (res: Response) => void = () => {}
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse([failed]))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRetry = resolve
+        }),
+    )
+    .mockResolvedValueOnce(jsonResponse([queued]))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<LectureList course="ml" onBack={() => {}} />)
+
+  const button = await screen.findByRole('button', { name: '다시 시도' })
+  fireEvent.click(button)
+  expect(button).toHaveProperty('disabled', true)
+  fireEvent.click(button)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+
+  await act(async () => {
+    resolveRetry(new Response('', { status: 202 }))
+  })
+  expect(await screen.findByText('대기 중')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
 })

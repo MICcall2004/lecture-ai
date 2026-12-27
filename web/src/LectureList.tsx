@@ -14,6 +14,12 @@ function runningText(status: string) {
   return '노트 생성 중'
 }
 
+function uploadErrorMessage(status: number) {
+  if (status === 400) return '지원하지 않는 파일 형식이에요'
+  if (status === 413) return '파일이 너무 커요(500MB까지)'
+  return '올리지 못했어요'
+}
+
 function LectureDate({ date }: { date: string | null }) {
   if (date === null) return <div />
   const [, month, day] = date.split('-')
@@ -33,11 +39,15 @@ function LectureStatus({ lecture }: { lecture: Lecture }) {
 
 export default function LectureList({ course, onBack }: { course: string; onBack: () => void }) {
   const initialLectures: Lecture[] = []
+  const initialRetrying: string[] = []
   const [lectures, setLectures] = useState(initialLectures)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
   const [retryFailed, setRetryFailed] = useState(false)
-  const [retryCount, setRetryCount] = useState(0)
+  const [retryingIds, setRetryingIds] = useState(initialRetrying)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const [reloadCount, setReloadCount] = useState(0)
   const lecturesUrl = `/api/courses/${encodeURIComponent(course)}/lectures`
 
   useEffect(() => {
@@ -62,16 +72,39 @@ export default function LectureList({ course, onBack }: { course: string; onBack
       active = false
       clearInterval(timer)
     }
-  }, [lecturesUrl, retryCount])
+  }, [lecturesUrl, reloadCount])
+
+  async function uploadLecture(file: File) {
+    setUploading(true)
+    setUploadError('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch(lecturesUrl, { method: 'POST', body: formData })
+      if (res.status === 201) {
+        setReloadCount((count) => count + 1)
+      } else {
+        setUploadError(uploadErrorMessage(res.status))
+      }
+    } catch {
+      setUploadError('올리지 못했어요')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function retryLecture(id: string) {
+    if (retryingIds.includes(id)) return
+    setRetryingIds((ids) => [...ids, id])
     setRetryFailed(false)
     try {
       const res = await fetch(`${lecturesUrl}/${encodeURIComponent(id)}/retry`, { method: 'POST' })
       if (!res.ok) throw new Error()
-      setRetryCount((count) => count + 1)
+      setReloadCount((count) => count + 1)
     } catch {
       setRetryFailed(true)
+    } finally {
+      setRetryingIds((ids) => ids.filter((item) => item !== id))
     }
   }
 
@@ -81,6 +114,31 @@ export default function LectureList({ course, onBack }: { course: string; onBack
         <span aria-hidden="true">‹</span> 뒤로
       </button>
       <h2 className="course-name">{course}</h2>
+      <div className="upload">
+        <label htmlFor="lecture-upload">녹음 올리기</label>
+        <input
+          id="lecture-upload"
+          type="file"
+          accept=".m4a,.mp3,.wav,.aac,.webm"
+          disabled={uploading}
+          onChange={async (event) => {
+            const input = event.target
+            const file = input.files?.[0]
+            if (!file) return
+            try {
+              await uploadLecture(file)
+            } finally {
+              input.value = ''
+            }
+          }}
+        />
+      </div>
+      {uploading && <p className="course-status">올리는 중…</p>}
+      {uploadError && (
+        <p className="course-error" role="alert">
+          {uploadError}
+        </p>
+      )}
       {loadFailed && (
         <p className="course-error" role="alert">
           강의를 불러오지 못했어요
@@ -95,23 +153,31 @@ export default function LectureList({ course, onBack }: { course: string; onBack
       {loaded && lectures.length === 0 && <p className="course-status">아직 강의가 없어요</p>}
       {lectures.length > 0 && (
         <ol className="lectures">
-          {lectures.map((lecture) => (
-            <li key={lecture.id}>
-              <LectureDate date={lecture.date} />
-              <div>
-                <div className="l-title">{lectureTitle(lecture)}</div>
-                {lecture.date === null && lectureTitle(lecture) !== lecture.id && (
-                  <div className="l-status">{lecture.id}</div>
-                )}
-                <LectureStatus lecture={lecture} />
-                {lecture.status === 'failed' && (
-                  <button type="button" className="pill" onClick={() => retryLecture(lecture.id)}>
-                    다시 시도
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
+          {lectures.map((lecture) => {
+            const title = lectureTitle(lecture)
+            return (
+              <li key={lecture.id}>
+                <LectureDate date={lecture.date} />
+                <div>
+                  <div className="l-title">{title}</div>
+                  {title !== lecture.id && (lecture.date === null || lecture.title === null) && (
+                    <div className="l-status">{lecture.id}</div>
+                  )}
+                  <LectureStatus lecture={lecture} />
+                  {lecture.status === 'failed' && (
+                    <button
+                      type="button"
+                      className="pill"
+                      disabled={retryingIds.includes(lecture.id)}
+                      onClick={() => retryLecture(lecture.id)}
+                    >
+                      다시 시도
+                    </button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
         </ol>
       )}
     </section>
