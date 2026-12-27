@@ -106,14 +106,18 @@
 - [x] feat/web-courses (PR #60): 과목 목록과 새 과목 만들기 화면
 - [x] feat/api-lectures (PR #61): 강의 목록·업로드·다시 시도·노트 API
 - [x] docs/verify-skill-design (PR #62): verify 스킬 설계 기록
+- [x] feat/serve-worker (PR #63): `cli serve`가 켜질 때 `worker.start_worker()`로 대기열 처리 스레드 하나, 끊긴 작업은 `jobs.requeue_interrupted`로 되돌림
+- [x] feat/web-lectures (PR #64): 과목을 누르면 강의 목록, 3초 polling, 다시 시도
+- [x] feat/verify-skill (PR #65): `.claude/skills/verify/`(SKILL.md, serve_demo.py). 검수 1번 되돌림(CI의 uvicorn import, `kill -INT`)
+- [x] docs/verify-usage (PR #71): `CLAUDE.md` 12번에 verify 실행 시점
+- [x] 2026-12-28 main 기준 웹 화면을 가짜 데이터로 띄워 사용자가 직접 확인
 
 ## 다음 작업
-1. 머지 대기: PR #63(#49 serve 일꾼), #64(#45 첫 PR, 강의 목록), #65(verify 스킬, 절차는 `.claude/skills/verify/SKILL.md`). 설명 페이지 퀴즈 후 사용자가 결정
-2. #45 두 번째 PR(녹음 올리기), #47 feat/api-materials-exams
-3. #46 feat/web-note, #48 feat/web-materials-exams. 화면이 생기면 verify 확인 항목도 늘린다
-4. #50 feat/serve-web
-5. #51 구조 다이어트 검토
-6. 이슈 #66~#70: PR #63, #64를 직접 실행하며 찾은 문제(bug)
+1. #45 두 번째 PR(녹음 올리기), #47 feat/api-materials-exams
+2. #46 feat/web-note, #48 feat/web-materials-exams. 화면이 생기면 verify 확인 항목도 늘린다
+3. #50 feat/serve-web
+4. #51 구조 다이어트 검토
+5. 이슈 #66~#70: PR #63, #64를 직접 실행하며 찾은 문제(bug)
 
 ## 알려진 문제
 GitHub Issues의 bug 라벨로 옮겼다(2026-12-25). 새 문제도 이슈로 만든다.
