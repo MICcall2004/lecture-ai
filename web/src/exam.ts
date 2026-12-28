@@ -45,7 +45,10 @@ export function parseExam(markdown: string): Exam | null {
 }
 
 function formatSummaryBody(body: string) {
-  return body.replace(/^[-*] \*\*([^*\n]+?)(?::\*\*|\*\*:)[ \t]*(\S.*)$/gm, '- #### $1\n  $2')
+  return body.replace(
+    /^[-*] \*\*([^*\n]+?)(?::\*\*|\*\*:)(?:[ \t]*(\S.*))?[ \t]*$/gm,
+    (_, label, desc) => (desc ? `- #### ${label}\n  ${desc}` : `- #### ${label}`),
+  )
 }
 
 function parseSummaryPart(block: string) {

@@ -117,6 +117,8 @@ test('요약 탭은 인용문과 주제를 카드별로 나누고 번호·제목
 
 ### 페이지 교체
 - **시계**: LRU를 근사한다.
+- **장점**:
+  - 구현이 단순하다
 
 ## 용어 정리표
 | 용어 | 영어 원문 | 설명 |
@@ -144,5 +146,9 @@ test('요약 탭은 인용문과 주제를 카드별로 나누고 번호·제목
 
   expect(cards[2].querySelector('.summary-num')).toBeNull()
   expect(cards[2].querySelector('h3')?.textContent).toBe('페이지 교체')
-  expect(cards[2].querySelector('h4')?.textContent).toBe('시계')
+  const items = cards[2].querySelectorAll(':scope > ul > li')
+  expect(items).toHaveLength(2)
+  expect(items[0].querySelector('h4')?.textContent).toBe('시계')
+  expect(items[1].querySelector('h4')?.textContent).toBe('장점')
+  expect(items[1].querySelector('ul li')?.textContent).toBe('구현이 단순하다')
 })
