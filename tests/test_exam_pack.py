@@ -125,3 +125,129 @@ def test_make_exam_pack_raises_when_output_exists(
 
     assert existing_file.read_text(encoding="utf-8") == "existing exam"
     assert not called
+
+
+def test_make_exam_pack_generates_two_images_and_replaces_tags(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    data_dir = tmp_path / "data"
+    _write_note(data_dir, "eng", "a", "강의노트")
+    raw_exam = (
+        "## 핵심 개념 요약\n\n"
+        "### 1. 상태 전이\n"
+        "- 설명\n\n"
+        "[[그림: 프로세스 상태 전이 | Five boxes connected by arrows]]\n\n"
+        "### 2. 파이프라인\n"
+        "- 설명\n\n"
+        "[[그림: 명령어 파이프라인 | Four stages IF ID EX WB]]\n"
+    )
+    prompts: list[str] = []
+
+    def fake_generate_image(prompt: str) -> bytes:
+        prompts.append(prompt)
+        return f"jpeg-{len(prompts)}".encode()
+
+    monkeypatch.setattr(llm, "generate", lambda prompt, documents: raw_exam)
+    monkeypatch.setattr(llm, "generate_image", fake_generate_image)
+
+    output_path = pack.make_exam_pack("eng", data_dir=data_dir, name="exam")
+
+    image_dir = data_dir / "eng" / "exam_images" / "exam"
+    assert (image_dir / "1.jpg").read_bytes() == b"jpeg-1"
+    assert (image_dir / "2.jpg").read_bytes() == b"jpeg-2"
+    content = output_path.read_text(encoding="utf-8")
+    assert (
+        "\n\n![프로세스 상태 전이](exam_images/exam/1.jpg)\n\n"
+        "프로세스 상태 전이 (AI 생성 그림)\n\n"
+    ) in content
+    assert (
+        "\n\n![명령어 파이프라인](exam_images/exam/2.jpg)\n\n"
+        "명령어 파이프라인 (AI 생성 그림)\n"
+    ) in content
+    assert "[[그림" not in content
+    image_prefix = pack.IMAGE_PROMPT_PATH.read_text(encoding="utf-8").strip()
+    assert prompts == [
+        f"{image_prefix}\nFive boxes connected by arrows",
+        f"{image_prefix}\nFour stages IF ID EX WB",
+    ]
+
+
+def test_make_exam_pack_continues_when_first_image_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+):
+    data_dir = tmp_path / "data"
+    _write_note(data_dir, "eng", "a", "강의노트")
+    raw_exam = (
+        "### 1. 첫 주제\n"
+        "- 앞 본문\n\n"
+        "[[그림: 실패 그림 | Broken diagram]]\n\n"
+        "### 2. 둘째 주제\n"
+        "- 뒤 본문\n\n"
+        "[[그림: 성공 그림 | Working diagram]]\n"
+    )
+    calls = 0
+
+    def fake_generate_image(prompt: str) -> bytes:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("image error")
+        return b"jpeg-2"
+
+    monkeypatch.setattr(llm, "generate", lambda prompt, documents: raw_exam)
+    monkeypatch.setattr(llm, "generate_image", fake_generate_image)
+
+    output_path = pack.make_exam_pack("eng", data_dir=data_dir)
+
+    assert output_path.exists()
+    content = output_path.read_text(encoding="utf-8")
+    assert "앞 본문" in content
+    assert "뒤 본문" in content
+    assert "실패 그림" not in content
+    assert "[[그림" not in content
+    assert (
+        "![성공 그림](exam_images/exam/2.jpg)\n\n"
+        "성공 그림 (AI 생성 그림)"
+    ) in content
+    image_dir = data_dir / "eng" / "exam_images" / "exam"
+    assert not (image_dir / "1.jpg").exists()
+    assert (image_dir / "2.jpg").read_bytes() == b"jpeg-2"
+    stderr_lines = capsys.readouterr().err.strip().splitlines()
+    assert len(stderr_lines) == 1
+
+
+def test_add_images_caps_at_max_images_and_strips_fourth_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    raw_exam = (
+        "[[그림: 첫 그림 | First]]\n\n"
+        "[[그림: 둘째 그림 | Second]]\n\n"
+        "[[그림: 셋째 그림 | Third]]\n\n"
+        "[[그림: 넷째 그림 | Fourth]]\n"
+        "본문 [[그림: 남은 표시]] 끝\n"
+    )
+    calls = 0
+
+    def fake_generate_image(prompt: str) -> bytes:
+        nonlocal calls
+        calls += 1
+        return f"jpeg-{calls}".encode()
+
+    monkeypatch.setattr(llm, "generate_image", fake_generate_image)
+
+    image_dir = tmp_path / "exam"
+    result = pack.add_images(raw_exam, image_dir)
+
+    assert calls == 3
+    assert (image_dir / "1.jpg").read_bytes() == b"jpeg-1"
+    assert (image_dir / "2.jpg").read_bytes() == b"jpeg-2"
+    assert (image_dir / "3.jpg").read_bytes() == b"jpeg-3"
+    assert not (image_dir / "4.jpg").exists()
+    assert "넷째 그림" not in result
+    assert "남은 표시" not in result
+    assert "[[그림" not in result
+    assert "![첫 그림](exam_images/exam/1.jpg)" in result
+    assert "![둘째 그림](exam_images/exam/2.jpg)" in result
+    assert "![셋째 그림](exam_images/exam/3.jpg)" in result

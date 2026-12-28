@@ -28,6 +28,12 @@
 >
 > 유효 접근 시간 계산이 중간고사에 나온다.
 
+- 그림으로 봐야 이해가 쉬운 복잡한 구조·흐름·상태 전이에만, 그 주제의 맨 끝(`시험 출제 언급` 상자가 있으면 그 뒤)에 빈 줄을 두고 `[[그림: 한국어 캡션 | English drawing description]]` 한 줄을 쓴다.
+- 그림 표시는 시험자료 전체에서 최대 3개이며 필요 없으면 하나도 쓰지 않는다. 용어 정리표와 예상 문제에는 쓰지 않고, 목록이나 인용문 안에도 쓰지 않는다.
+- 설명은 영어 한 문단이며 그림에 들어갈 요소, 화살표 방향, 글자(영어 용어)를 강의 내용 그대로 적고 지어내지 않는다.
+
+[[그림: 프로세스 상태 전이 | State transition diagram with five boxes labeled New, Ready, Running, Waiting, Terminated. Arrows: New to Ready, Ready to Running, Running to Ready, Running to Waiting, Waiting to Ready, Running to Terminated.]]
+
 ## 용어 정리표
 - 시험에 나올 주요 용어를 표로 정리한다.
 
