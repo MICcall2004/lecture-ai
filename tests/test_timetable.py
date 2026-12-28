@@ -1,10 +1,13 @@
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 import pytest
 
+from lecture_ai import timetable
 from lecture_ai.api import create_app
-from lecture_ai.timetable import load_timetable, save_timetable
+from lecture_ai.notes import llm
+from lecture_ai.timetable import extract_timetable, load_timetable, parse_timetable, save_timetable
 
 
 def test_get_timetable_before_save_returns_empty(tmp_path: Path) -> None:
@@ -261,3 +264,206 @@ def test_save_timetable_cleans_temp_file_on_write_failure(
 
     assert load_timetable(data_dir) == initial
     assert [p.name for p in data_dir.iterdir() if p.is_file()] == ["timetable.json"]
+
+
+def test_parse_timetable_merges_same_title_drops_invalid_and_clears_bad_course() -> None:
+    payload = [
+        {
+            "title": "운영체제",
+            "course": "operating-systems",
+            "day": 0,
+            "start": "09:00",
+            "end": "10:15",
+        },
+        {
+            "title": "운영체제",
+            "course": "operating-systems",
+            "day": 2,
+            "start": "09:00",
+            "end": "10:15",
+        },
+        {
+            "title": "운영체제",
+            "course": "operating-systems",
+            "day": 4,
+            "start": "11:00",
+            "end": "10:00",
+        },
+        {
+            "title": "알고리즘",
+            "course": "Algorithms_1",
+            "day": 1,
+            "start": "13:00",
+            "end": "14:15",
+        },
+        {
+            "title": "데이터베이스",
+            "course": "databases",
+            "day": 7,
+            "start": "13:00",
+            "end": "14:15",
+        },
+        {
+            "title": "   ",
+            "course": "blank",
+            "day": 3,
+            "start": "10:00",
+            "end": "11:00",
+        },
+        "not-a-dict",
+    ]
+
+    result = parse_timetable(json.dumps(payload, ensure_ascii=False))
+
+    assert result == [
+        {
+            "course": "operating-systems",
+            "title": "운영체제",
+            "slots": [
+                {"day": 0, "start": "09:00", "end": "10:15"},
+                {"day": 2, "start": "09:00", "end": "10:15"},
+            ],
+        },
+        {
+            "course": "",
+            "title": "알고리즘",
+            "slots": [{"day": 1, "start": "13:00", "end": "14:15"}],
+        },
+    ]
+
+
+@pytest.mark.parametrize("raw", ["not json", "{}", "123", "null"])
+def test_parse_timetable_returns_empty_for_non_array_or_invalid_json(raw: str) -> None:
+    assert parse_timetable(raw) == []
+
+
+def test_extract_timetable_calls_generate_json_and_parses_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    image_path = tmp_path / "schedule.png"
+    image_path.write_bytes(b"png-bytes")
+    captured: dict[str, object] = {}
+
+    def fake_generate_json(
+        prompt: str, documents: list[Path], schema: dict[str, object]
+    ) -> str:
+        captured["prompt"] = prompt
+        captured["documents"] = documents
+        captured["schema"] = schema
+        return json.dumps(
+            [
+                {
+                    "title": "운영체제",
+                    "course": "operating-systems",
+                    "day": 0,
+                    "start": "09:00",
+                    "end": "10:15",
+                }
+            ],
+            ensure_ascii=False,
+        )
+
+    monkeypatch.setattr(llm, "generate_json", fake_generate_json)
+
+    result = extract_timetable(image_path)
+
+    assert captured["prompt"] == timetable.TIMETABLE_PROMPT_PATH.read_text(encoding="utf-8")
+    assert captured["documents"] == [image_path]
+    assert captured["schema"] == timetable.TIMETABLE_SCHEMA
+    assert result == [
+        {
+            "course": "operating-systems",
+            "title": "운영체제",
+            "slots": [{"day": 0, "start": "09:00", "end": "10:15"}],
+        }
+    ]
+
+
+def test_extract_timetable_endpoint_returns_courses_without_writing_data_dir_or_temp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    expected = [
+        {
+            "course": "operating-systems",
+            "title": "운영체제",
+            "slots": [{"day": 0, "start": "09:00", "end": "10:15"}],
+        }
+    ]
+    captured: dict[str, object] = {}
+
+    def fake_extract(image_path: Path) -> list[dict]:
+        captured["path"] = image_path
+        captured["exists_during_call"] = image_path.is_file()
+        captured["content"] = image_path.read_bytes()
+        return expected
+
+    monkeypatch.setattr(timetable, "extract_timetable", fake_extract)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.post(
+        "/api/timetable/extract",
+        files={"file": ("schedule.png", b"fake-png", "image/png")},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"courses": expected}
+    assert captured["exists_during_call"] is True
+    assert captured["content"] == b"fake-png"
+    temp_path = captured["path"]
+    assert isinstance(temp_path, Path)
+    assert temp_path.suffix == ".png"
+    assert not temp_path.exists()
+    assert not data_dir.exists()
+
+
+def test_extract_timetable_endpoint_rejects_gif_and_oversized_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    called = False
+
+    def fake_extract(image_path: Path) -> list[dict]:
+        nonlocal called
+        called = True
+        return []
+
+    monkeypatch.setattr(timetable, "extract_timetable", fake_extract)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    gif_res = client.post(
+        "/api/timetable/extract",
+        files={"file": ("schedule.gif", b"GIF89a", "image/gif")},
+    )
+    assert gif_res.status_code == 400
+
+    oversized_res = client.post(
+        "/api/timetable/extract",
+        files={"file": ("schedule.jpg", b"a" * (10 * 1024 * 1024 + 1), "image/jpeg")},
+    )
+    assert oversized_res.status_code == 413
+    assert called is False
+    assert not data_dir.exists()
+
+
+def test_extract_timetable_endpoint_returns_502_and_cleans_temp_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = tmp_path / "data"
+    captured: dict[str, Path] = {}
+
+    def fail_extract(image_path: Path) -> list[dict]:
+        captured["path"] = image_path
+        raise RuntimeError("gemini failed")
+
+    monkeypatch.setattr(timetable, "extract_timetable", fail_extract)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.post(
+        "/api/timetable/extract",
+        files={"file": ("schedule.jpeg", b"fake-jpeg", "image/jpeg")},
+    )
+
+    assert response.status_code == 502
+    assert not captured["path"].exists()
+    assert not data_dir.exists()

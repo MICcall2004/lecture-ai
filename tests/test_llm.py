@@ -106,6 +106,40 @@ def test_generate_json_passes_mime_type_schema_and_pdf_parts(
     }
 
 
+@pytest.mark.parametrize(
+    ("filename", "expected_mime"),
+    [
+        ("schedule.png", "image/png"),
+        ("schedule.jpg", "image/jpeg"),
+        ("schedule.jpeg", "image/jpeg"),
+    ],
+)
+def test_generate_json_sends_image_part_without_pdf_label(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    filename: str,
+    expected_mime: str,
+) -> None:
+    image_path = tmp_path / filename
+    image_path.write_bytes(b"img-bytes")
+    schema = {"type": "array"}
+    captured: dict[str, object] = {}
+    _patch_genai(monkeypatch, "[]", captured=captured)
+
+    result = llm.generate_json("시간표 추출", [image_path], schema)
+
+    assert result == "[]"
+    assert captured["model"] == llm.MODEL
+    assert captured["contents"] == [
+        ("part", b"img-bytes", expected_mime),
+        "시간표 추출",
+    ]
+    assert captured["config"] == {
+        "response_mime_type": "application/json",
+        "response_json_schema": schema,
+    }
+
+
 @pytest.mark.parametrize("response_text", [None, ""])
 def test_generate_json_raises_when_response_text_is_missing(
     monkeypatch: pytest.MonkeyPatch, response_text: str | None
