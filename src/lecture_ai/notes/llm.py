@@ -7,8 +7,7 @@ MODEL = "gemini-4-hydrogen"
 IMAGE_MODEL = "gemini-nano-banana-3"
 
 
-def generate(prompt: str, documents: list[Path]) -> str:
-    """Gemini에 지시문과 PDF 문서를 보내 응답 텍스트를 반환한다."""
+def _generate(prompt: str, documents: list[Path], config: dict | None = None) -> str:
     from google import genai
 
     client = genai.Client()
@@ -21,10 +20,25 @@ def generate(prompt: str, documents: list[Path]) -> str:
             )
         )
     contents.append(prompt)
-    response = client.models.generate_content(model=MODEL, contents=contents)
+    kwargs = {"config": config} if config is not None else {}
+    response = client.models.generate_content(model=MODEL, contents=contents, **kwargs)
     if not response.text:
         raise RuntimeError("Gemini가 빈 응답을 반환했습니다.")
     return response.text
+
+
+def generate(prompt: str, documents: list[Path]) -> str:
+    """Gemini에 지시문과 PDF 문서를 보내 응답 텍스트를 반환한다."""
+    return _generate(prompt, documents)
+
+
+def generate_json(prompt: str, documents: list[Path], schema: dict) -> str:
+    """Gemini에 지시문·PDF·JSON 스키마를 보내 JSON 문자열을 반환한다."""
+    return _generate(
+        prompt,
+        documents,
+        config={"response_mime_type": "application/json", "response_json_schema": schema},
+    )
 
 
 def generate_image(prompt: str) -> bytes:

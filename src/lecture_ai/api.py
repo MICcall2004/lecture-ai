@@ -1,6 +1,7 @@
 """과목·강의·강의자료·시험자료 API."""
 
 from datetime import date
+import json
 from pathlib import Path
 import re
 import shutil
@@ -56,6 +57,14 @@ def _audio_files(audio_dir: Path) -> list[Path]:
 
 def _lecture_date(lecture_id: str) -> str | None:
     return lecture_id[:10] if DATE_ID_PATTERN.match(lecture_id) else None
+
+
+def _read_quiz(quiz_path: Path) -> list[dict] | None:
+    try:
+        data = json.loads(quiz_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, list) else None
 
 
 def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> FastAPI:
@@ -233,13 +242,18 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         return {"name": name}
 
     @app.get("/api/courses/{course}/exams/{name}")
-    def get_exam(course: str, name: str) -> dict[str, str]:
+    def get_exam(course: str, name: str) -> dict[str, object]:
         if not EXAM_NAME_PATTERN.fullmatch(name):
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
-        exam_path = storage.course_dir(course, data_dir) / f"{name}.md"
+        course_path = storage.course_dir(course, data_dir)
+        exam_path = course_path / f"{name}.md"
         if not exam_path.is_file():
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
-        return {"name": name, "markdown": exam_path.read_text(encoding="utf-8")}
+        return {
+            "name": name,
+            "markdown": exam_path.read_text(encoding="utf-8"),
+            "quiz": _read_quiz(course_path / "exam_quizzes" / f"{name}.json"),
+        }
 
     @app.get("/api/courses/{course}/exam_images/{name}/{number}.jpg")
     def get_exam_image(course: str, name: str, number: int) -> FileResponse:
