@@ -1,0 +1,148 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import Home from './Home.tsx'
+
+function jsonResponse(data: object) {
+  return new Response(JSON.stringify(data), { status: 200 })
+}
+
+const sampleSummary = [
+  {
+    name: 'database-systems',
+    lectures: [
+      { id: '2026-12-21-1', date: '2026-12-21', title: 'B-Tree Index', status: 'done', error: null },
+      { id: '2026-12-18-1', date: '2026-12-18', title: null, status: 'transcribing', error: null },
+    ],
+    materials: 4,
+    exams: 0,
+  },
+  {
+    name: 'operating-systems',
+    lectures: [
+      { id: '2026-12-21-1', date: '2026-12-21', title: 'Virtual Memory', status: 'done', error: null },
+      { id: '2026-12-18-1', date: '2026-12-18', title: null, status: 'failed', error: '실패' },
+    ],
+    materials: 0,
+    exams: 2,
+  },
+]
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+test('hides upload button before selecting a date and lists courses', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  const onOpenCourse = vi.fn()
+  render(<Home onOpenCourse={onOpenCourse} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.queryByRole('button', { name: /녹음 올리기/ })).toBeNull()
+  expect(screen.getByText('날짜를 누르면 그날 녹음을 올릴 수 있어요')).toBeTruthy()
+  expect(screen.getByText('2026 가을학기')).toBeTruthy()
+  expect(screen.getByText('강의 2개 · PDF 4개')).toBeTruthy()
+  expect(screen.getByText('강의 2개 · 시험자료 2개')).toBeTruthy()
+  expect(screen.getByText('처리 중')).toBeTruthy()
+  expect(screen.getByText('실패')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: /operating-systems/ }))
+  expect(onOpenCourse).toHaveBeenCalledWith('operating-systems')
+})
+
+test('shows day lectures with course names, opens only done lectures, and opens UploadSheet', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(sampleSummary)))
+  vi.stubGlobal('fetch', fetchMock)
+  const onOpenLecture = vi.fn()
+  render(<Home onOpenCourse={() => {}} onOpenLecture={onOpenLecture} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const day21 = screen.getByRole('button', { name: '21' })
+  expect(day21.querySelectorAll('.dot.c0')).toHaveLength(1)
+  expect(day21.querySelectorAll('.dot.c1')).toHaveLength(1)
+
+  fireEvent.click(day21)
+  expect(screen.getByRole('heading', { name: '12월 21일 월요일' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Virtual Memory.*operating-systems/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /B-Tree Index.*database-systems/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /Virtual Memory/ }))
+  expect(onOpenLecture).toHaveBeenCalledWith('operating-systems', '2026-12-21-1')
+
+  fireEvent.click(screen.getByRole('button', { name: '18' }))
+  expect(screen.getByText('database-systems · 받아 적는 중…')).toBeTruthy()
+  expect(screen.getByText('operating-systems · 처리에 실패했어요')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /12월 18일 강의/ })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '12월 18일 녹음 올리기' }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.getByText('12월 18일 어느 과목인가요?')).toBeTruthy()
+})
+
+test('shows empty day message and reloads after upload', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+    .mockResolvedValueOnce(new Response('', { status: 201 }))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '10' }))
+  expect(screen.getByText('이 날은 강의가 없어요')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '12월 10일 녹음 올리기' }))
+  const file = new File(['audio'], 'lecture.m4a')
+  fireEvent.change(screen.getByLabelText('operating-systems'), { target: { files: [file] } })
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/summary')
+})
+
+test('shows error message when loading summary fails and polls every 3 seconds', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('', { status: 500 }))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  const { unmount } = render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByRole('alert').textContent).toBe('목록을 불러오지 못했어요')
+
+  await act(() => vi.advanceTimersByTimeAsync(3000))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('operating-systems')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+
+  unmount()
+  await act(() => vi.advanceTimersByTimeAsync(9000))
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+test('formats spring term and previous-year fall term for January and February', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+
+  vi.setSystemTime(new Date(2026, 2, 15, 12, 0))
+  const first = render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2026 봄학기')).toBeTruthy()
+  first.unmount()
+
+  vi.setSystemTime(new Date(2026, 1, 10, 12, 0))
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2025 가을학기')).toBeTruthy()
+})
