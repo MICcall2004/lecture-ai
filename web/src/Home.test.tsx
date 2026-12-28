@@ -147,32 +147,20 @@ test('formats spring term and previous-year fall term for January and February',
   expect(screen.getByText('2025 가을학기')).toBeTruthy()
 })
 
-test('opens TimetableEditor from timetable button and reloads summary after save', async () => {
+test('places timetable button outside courses section and calls onOpenTimetable with courses', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
-  const saved = {
-    courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
-  }
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(jsonResponse(sampleSummary))
-    .mockResolvedValueOnce(jsonResponse(saved))
-    .mockResolvedValueOnce(jsonResponse(saved))
-    .mockResolvedValueOnce(jsonResponse(sampleSummary))
-  vi.stubGlobal('fetch', fetchMock)
-  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  const onOpenTimetable = vi.fn()
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} onOpenTimetable={onOpenTimetable} />)
 
   await act(() => vi.advanceTimersByTimeAsync(0))
-  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
-  expect(screen.getByRole('dialog')).toBeTruthy()
+  const button = screen.getByRole('button', { name: '시간표' })
+  expect(button.closest('.courses')).toBeNull()
 
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
-
-  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(button)
+  expect(onOpenTimetable).toHaveBeenCalledWith(['database-systems', 'operating-systems'])
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(fetchMock).toHaveBeenCalledTimes(4)
-  expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/summary')
 })
 
 test('shows Korean course titles in course list, day lectures, and upload sheet while using folder names for actions', async () => {
@@ -211,31 +199,6 @@ test('shows Korean course titles in course list, day lectures, and upload sheet 
 
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/operating-systems/lectures')
-})
-
-test('calls onSaved after TimetableEditor saves', async () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
-  const saved = {
-    courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
-  }
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(jsonResponse(sampleSummary))
-    .mockResolvedValueOnce(jsonResponse(saved))
-    .mockResolvedValueOnce(jsonResponse(saved))
-    .mockResolvedValueOnce(jsonResponse(sampleSummary))
-  vi.stubGlobal('fetch', fetchMock)
-  const onSaved = vi.fn()
-  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} onSaved={onSaved} />)
-
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
-
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(onSaved).toHaveBeenCalledTimes(1)
 })
 
 test('shows unrecorded scheduled classes without duplicating recorded courses', async () => {

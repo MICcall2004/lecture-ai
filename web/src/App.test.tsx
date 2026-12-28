@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
@@ -358,4 +358,65 @@ test('falls back to folder names when loading timetable fails', async () => {
   fireEvent.click(sideBtn)
   expect(await screen.findByRole('heading', { name: 'ml' })).toBeTruthy()
   expect(document.querySelector('.crumb')?.textContent).toBe('ml')
+})
+
+test('timetable button sits outside courses section and opens TimetableEditor with course options', async () => {
+  const customFetch = vi.fn((url: string) => {
+    if (url === '/api/timetable') return Promise.resolve(new Response(JSON.stringify({ courses: [] }), { status: 200 }))
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  renderWide()
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /영어 회화/ })).toHaveLength(2))
+  const button = screen.getByRole('button', { name: '시간표' })
+  expect(button.closest('.courses')).toBeNull()
+
+  fireEvent.click(button)
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  await screen.findByRole('button', { name: '＋ 과목 직접 추가' })
+  const options = Array.from(document.querySelectorAll('datalist option')).map((opt) => opt.getAttribute('value'))
+  expect(options).toEqual(['ml', '영어 회화'])
+})
+
+test('keeps TimetableEditor inputs when switching between narrow and wide layouts', async () => {
+  let matches = false
+  const listeners: (() => void)[] = []
+  vi.stubGlobal('matchMedia', () => ({
+    get matches() { return matches },
+    addEventListener: (_: string, fn: () => void) => { listeners.push(fn) },
+    removeEventListener: (_: string, fn: () => void) => {
+      const idx = listeners.indexOf(fn)
+      if (idx >= 0) listeners.splice(idx, 1)
+    },
+  }))
+  const customFetch = vi.fn((url: string) => {
+    if (url === '/api/timetable') return Promise.resolve(new Response(JSON.stringify({ courses: [] }), { status: 200 }))
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  render(<App />)
+  expect(screen.getByRole('heading', { name: 'lecture-ai' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
+  fireEvent.click(await screen.findByRole('button', { name: '＋ 과목 직접 추가' }))
+  fireEvent.change(screen.getByLabelText('과목 이름'), { target: { value: '운영체제' } })
+  fireEvent.change(screen.getByLabelText('폴더 이름'), { target: { value: 'operating-systems' } })
+
+  act(() => {
+    matches = true
+    listeners.slice().forEach((fn) => fn())
+  })
+  expect(screen.getByRole('navigation', { name: '과목' })).toBeTruthy()
+  expect((screen.getByLabelText('과목 이름') as HTMLInputElement).value).toBe('운영체제')
+  expect((screen.getByLabelText('폴더 이름') as HTMLInputElement).value).toBe('operating-systems')
+
+  act(() => {
+    matches = false
+    listeners.slice().forEach((fn) => fn())
+  })
+  expect(screen.queryByRole('navigation', { name: '과목' })).toBeNull()
+  expect((screen.getByLabelText('과목 이름') as HTMLInputElement).value).toBe('운영체제')
+  expect((screen.getByLabelText('폴더 이름') as HTMLInputElement).value).toBe('operating-systems')
 })

@@ -113,25 +113,27 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
                 />
               </div>
               {extracting && <p className="tt-msg">시간표를 읽는 중…</p>}
-              {entries.map((entry, index) => (
-                <div key={index} className="tt-card">
-                  <label className="tt-field"><span>과목 이름</span><input className="input" type="text" placeholder="예: 운영체제" value={entry.title} onChange={(e) => updateEntry(index, { ...entry, title: e.target.value })} /></label>
-                  <label className="tt-field"><span>폴더 이름</span><input className="input" type="text" list={listId} autoCapitalize="none" placeholder="예: operating-systems" value={entry.course} onChange={(e) => updateEntry(index, { ...entry, course: e.target.value })} /></label>
-                  {entry.slots.map((slot, slotIndex) => (
-                    <div key={slotIndex} className="tt-slot">
-                      <select aria-label="요일" value={slot.day} onChange={(e) => updateSlot(index, slotIndex, { ...slot, day: Number(e.target.value) })}>{DAYS.map((label, day) => <option key={day} value={day}>{label}</option>)}</select>
-                      <input type="time" aria-label="시작 시간" value={slot.start} onChange={(e) => updateSlot(index, slotIndex, { ...slot, start: e.target.value })} />
-                      <input type="time" aria-label="종료 시간" value={slot.end} onChange={(e) => updateSlot(index, slotIndex, { ...slot, end: e.target.value })} />
-                      {entry.slots.length > 1 && <button type="button" className="tt-x" aria-label="시간 빼기" onClick={() => updateEntry(index, { ...entry, slots: entry.slots.filter((_, j) => j !== slotIndex) })}>×</button>}
+              <fieldset className="tt-fields" disabled={extracting}>
+                {entries.map((entry, index) => (
+                  <div key={index} className="tt-card">
+                    <label className="tt-field"><span>과목 이름</span><input className="input" type="text" placeholder="예: 운영체제" value={entry.title} onChange={(e) => updateEntry(index, { ...entry, title: e.target.value })} /></label>
+                    <label className="tt-field"><span>폴더 이름</span><input className="input" type="text" list={listId} autoCapitalize="none" placeholder="예: operating-systems" value={entry.course} onChange={(e) => updateEntry(index, { ...entry, course: e.target.value })} /></label>
+                    {entry.slots.map((slot, slotIndex) => (
+                      <div key={slotIndex} className="tt-slot">
+                        <select aria-label="요일" value={slot.day} onChange={(e) => updateSlot(index, slotIndex, { ...slot, day: Number(e.target.value) })}>{DAYS.map((label, day) => <option key={day} value={day}>{label}</option>)}</select>
+                        <input type="time" aria-label="시작 시간" value={slot.start} onChange={(e) => updateSlot(index, slotIndex, { ...slot, start: e.target.value })} />
+                        <input type="time" aria-label="종료 시간" value={slot.end} onChange={(e) => updateSlot(index, slotIndex, { ...slot, end: e.target.value })} />
+                        {entry.slots.length > 1 && <button type="button" className="tt-x" aria-label="시간 빼기" onClick={() => updateEntry(index, { ...entry, slots: entry.slots.filter((_, j) => j !== slotIndex) })}>×</button>}
+                      </div>
+                    ))}
+                    <div className="tt-actions">
+                      <button type="button" className="tt-add-slot" onClick={() => updateEntry(index, { ...entry, slots: [...entry.slots, emptySlot()] })}>＋ 시간 추가</button>
+                      <button type="button" className="tt-remove" onClick={() => { setActionError(''); setEntries((prev) => prev.filter((_, i) => i !== index)) }}>빼기</button>
                     </div>
-                  ))}
-                  <div className="tt-actions">
-                    <button type="button" className="tt-add-slot" onClick={() => updateEntry(index, { ...entry, slots: [...entry.slots, emptySlot()] })}>＋ 시간 추가</button>
-                    <button type="button" className="tt-remove" onClick={() => { setActionError(''); setEntries((prev) => prev.filter((_, i) => i !== index)) }}>빼기</button>
                   </div>
-                </div>
-              ))}
-              <button type="button" className="new-course" onClick={() => { setActionError(''); setEntries((prev) => [...prev, { course: '', title: '', slots: [emptySlot()] }]) }}>＋ 과목 직접 추가</button>
+                ))}
+                <button type="button" className="new-course" onClick={() => { setActionError(''); setEntries((prev) => [...prev, { course: '', title: '', slots: [emptySlot()] }]) }}>＋ 과목 직접 추가</button>
+              </fieldset>
             </>
           )}
         </div>

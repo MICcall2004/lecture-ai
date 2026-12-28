@@ -222,21 +222,33 @@ def test_put_timetable_rejects_invalid_fields(tmp_path: Path, payload: dict) -> 
         '{"courses": [{"course": "os", "title": "운영체제", "slots": [{"day": 0, "start": "10:00", "end": "09:00"}]}]}',
     ],
 )
-def test_load_timetable_returns_empty_on_invalid_file(
+def test_load_timetable_raises_and_get_returns_500_on_invalid_file(
     tmp_path: Path, raw_content: str
 ) -> None:
     data_dir = tmp_path / "data"
     data_dir.mkdir()
-    (data_dir / "timetable.json").write_text(raw_content, encoding="utf-8")
+    path = data_dir / "timetable.json"
+    path.write_text(raw_content, encoding="utf-8")
 
-    assert load_timetable(data_dir) == {"courses": []}
+    with pytest.raises(ValueError):
+        load_timetable(data_dir)
+
+    client = TestClient(create_app(data_dir=data_dir), raise_server_exceptions=False)
+    response = client.get("/api/timetable")
+
+    assert response.status_code == 500
+    assert path.read_text(encoding="utf-8") == raw_content
 
 
-def test_load_timetable_returns_empty_when_unreadable(tmp_path: Path) -> None:
+def test_load_timetable_raises_and_get_returns_500_when_unreadable(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
     (data_dir / "timetable.json").mkdir(parents=True)
 
-    assert load_timetable(data_dir) == {"courses": []}
+    with pytest.raises(OSError):
+        load_timetable(data_dir)
+
+    client = TestClient(create_app(data_dir=data_dir), raise_server_exceptions=False)
+    assert client.get("/api/timetable").status_code == 500
 
 
 def test_save_timetable_cleans_temp_file_on_write_failure(
