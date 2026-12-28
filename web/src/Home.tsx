@@ -101,7 +101,7 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
           )}
         </section>
       )}
-      <section className="card">
+      <section className="card courses">
         <div className="ch"><h3>내 과목</h3><small>{summary.length}개</small></div>
         {!loaded && !loadFailed && <p className="empty">불러오는 중…</p>}
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
