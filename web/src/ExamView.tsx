@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { documentLabel } from './ExamList.tsx'
+import Quiz from './Quiz.tsx'
 import { parseExam, resolveImages, splitSummary } from './exam.ts'
+import type { QuizQuestion } from './quiz.ts'
 import './reader.css'
 
 function Markdown({ text }: { text: string }) {
@@ -39,15 +41,20 @@ function Question({ title, question, answer }: { title: string; question: string
   )
 }
 
-function ExamBody({ markdown }: { markdown: string }) {
+function ExamBody({ markdown, quiz }: { markdown: string; quiz: QuizQuestion[] }) {
   const [tab, setTab] = useState('요약')
+  const emptyPicks: (number | null)[] = quiz.map(() => null)
+  const [picks, setPicks] = useState(emptyPicks)
+  const [graded, setGraded] = useState(false)
   const exam = parseExam(markdown)
   if (!exam) return <div className="card"><Markdown text={markdown} /></div>
 
+  const hasQuiz = quiz.length > 0
   const tabs = [
     { name: '요약', label: '요약' },
     { name: '용어', label: `용어 ${exam.terms.length}` },
     { name: '문제', label: `문제 ${exam.questions.length}` },
+    ...(hasQuiz ? [{ name: '모의시험', label: '모의시험' }] : []),
   ]
   return (
     <>
@@ -60,7 +67,7 @@ function ExamBody({ markdown }: { markdown: string }) {
       </div>
       {tab === '요약' &&
         splitSummary(exam.summary).map((part, index) => <SummaryCard key={index} {...part} />)}
-      {tab !== '요약' && (
+      {(tab === '용어' || tab === '문제') && (
         <div className="card">
           {tab === '용어' &&
             exam.terms.map((term, index) => (
@@ -72,6 +79,16 @@ function ExamBody({ markdown }: { markdown: string }) {
           {tab === '문제' && exam.questions.map((item, index) => <Question key={index} {...item} />)}
         </div>
       )}
+      {tab === '모의시험' && hasQuiz && (
+        <Quiz
+          questions={quiz}
+          picks={picks}
+          onPick={(index, choice) => setPicks((prev) => prev.map((value, i) => (i === index ? choice : value)))}
+          graded={graded}
+          onGrade={() => setGraded(true)}
+          onRetry={() => { setPicks(quiz.map(() => null)); setGraded(false) }}
+        />
+      )}
     </>
   )
 }
@@ -79,6 +96,8 @@ function ExamBody({ markdown }: { markdown: string }) {
 export default function ExamView({ url, onBack }: { url: string; onBack: () => void }) {
   const [status, setStatus] = useState('loading')
   const [markdown, setMarkdown] = useState('')
+  const initialQuiz: QuizQuestion[] = []
+  const [quiz, setQuiz] = useState(initialQuiz)
   const label = documentLabel(url)
 
   useEffect(() => {
@@ -88,9 +107,10 @@ export default function ExamView({ url, onBack }: { url: string; onBack: () => v
       try {
         const res = await fetch(url)
         if (!res.ok) throw new Error()
-        const data: { markdown: string } = await res.json()
+        const data: { markdown: string; quiz?: QuizQuestion[] | null } = await res.json()
         if (!active) return
         setMarkdown(data.markdown)
+        setQuiz(data.quiz ?? [])
         setStatus('ready')
       } catch {
         if (active) setStatus('error')
@@ -115,7 +135,7 @@ export default function ExamView({ url, onBack }: { url: string; onBack: () => v
       )}
       {status === 'loading' && <p className="course-status">불러오는 중…</p>}
       {status === 'error' && <p className="course-error" role="alert">시험자료를 불러오지 못했어요</p>}
-      {status === 'ready' && <ExamBody markdown={resolveImages(markdown, url)} />}
+      {status === 'ready' && <ExamBody markdown={resolveImages(markdown, url)} quiz={quiz} />}
     </section>
   )
 }
