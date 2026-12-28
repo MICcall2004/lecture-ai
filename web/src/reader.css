@@ -32,3 +32,6 @@
 .exam-view .summary-card > ul ul { list-style: disc; }
 .exam-view .summary-card h4 { margin: 0 0 2px; font-size: 15px; color: var(--acct); }
 .exam-view .summary-card > ul > li > p { margin: 0; }
+.exam-view img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 14px; }
+.exam-view p:has(> img) { margin: 16px 0 6px; }
+.exam-view p:has(> img) + p { margin: 0 0 16px; color: var(--mut); font-size: 13px; text-align: center; }

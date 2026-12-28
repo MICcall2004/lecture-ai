@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseExam, splitSummary } from './exam.ts'
+import { parseExam, resolveImages, splitSummary } from './exam.ts'
 
 const summary = '## 핵심 개념 요약\n\n### 페이징\n주소를 나눈다.\n\n---\n\n'
 const terms =
@@ -118,4 +118,25 @@ test('설명 없이 콜론으로 끝나고 하위 목록이 이어지는 줄도 
       body: '- #### 장점\n  - 빠르다\n- #### 단점\n  - 복잡하다\n- #### 주의\n  - 메모리',
     },
   ])
+})
+
+test('resolveImages는 exam_images 링크만 API 경로로 바꾸고 외부 링크는 그대로 둔다', () => {
+  const markdown = [
+    '![페이지 테이블](exam_images/exam/1.jpg)',
+    '![외부 그림](https://example.com/a.jpg)',
+    '[참고](https://example.com/exam_images/exam/1.jpg)',
+    '![다른 그림](exam_images/exam/2.jpg)',
+  ].join('\n\n')
+
+  expect(resolveImages(markdown, '/api/courses/os/exams/exam')).toBe(
+    [
+      '![페이지 테이블](/api/courses/os/exam_images/exam/1.jpg)',
+      '![외부 그림](https://example.com/a.jpg)',
+      '[참고](https://example.com/exam_images/exam/1.jpg)',
+      '![다른 그림](/api/courses/os/exam_images/exam/2.jpg)',
+    ].join('\n\n'),
+  )
+  expect(resolveImages('![그림](exam_images/exam/1.jpg)', '/api/courses/운영 체제/exams/exam')).toBe(
+    '![그림](/api/courses/%EC%9A%B4%EC%98%81%20%EC%B2%B4%EC%A0%9C/exam_images/exam/1.jpg)',
+  )
 })

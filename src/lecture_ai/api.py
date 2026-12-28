@@ -7,6 +7,7 @@ import shutil
 import threading
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -239,6 +240,16 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         if not exam_path.is_file():
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
         return {"name": name, "markdown": exam_path.read_text(encoding="utf-8")}
+
+    @app.get("/api/courses/{course}/exam_images/{name}/{number}.jpg")
+    def get_exam_image(course: str, name: str, number: int) -> FileResponse:
+        course_path = course_path_or_404(course)
+        if not EXAM_NAME_PATTERN.fullmatch(name):
+            raise HTTPException(status_code=404, detail="그림을 찾을 수 없습니다.")
+        image_path = course_path / "exam_images" / name / f"{number}.jpg"
+        if not image_path.is_file():
+            raise HTTPException(status_code=404, detail="그림을 찾을 수 없습니다.")
+        return FileResponse(image_path, media_type="image/jpeg")
 
     @app.get("/api/summary")
     def list_summary() -> list[dict[str, object]]:

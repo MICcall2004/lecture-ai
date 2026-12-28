@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { documentLabel } from './ExamList.tsx'
-import { parseExam, splitSummary } from './exam.ts'
+import { parseExam, resolveImages, splitSummary } from './exam.ts'
 import './reader.css'
 
 function Markdown({ text }: { text: string }) {
@@ -115,7 +115,7 @@ export default function ExamView({ url, onBack }: { url: string; onBack: () => v
       )}
       {status === 'loading' && <p className="course-status">불러오는 중…</p>}
       {status === 'error' && <p className="course-error" role="alert">시험자료를 불러오지 못했어요</p>}
-      {status === 'ready' && <ExamBody markdown={markdown} />}
+      {status === 'ready' && <ExamBody markdown={resolveImages(markdown, url)} />}
     </section>
   )
 }
