@@ -150,3 +150,23 @@ test('wide screen opens the course created in the sidebar', async () => {
   expect(await screen.findByRole('heading', { name: 'ml-2' })).toBeTruthy()
   expect(screen.getByText('강의나 시험자료를 고르세요')).toBeTruthy()
 })
+
+test('wide screen marks the open lecture or exam row with aria-current', async () => {
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+
+  const lectureButton = await screen.findByRole('button', { name: '운영체제 개요' })
+  expect(lectureButton.hasAttribute('aria-current')).toBe(false)
+
+  fireEvent.click(lectureButton)
+  expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(lectureButton.getAttribute('aria-current')).toBe('true')
+
+  fireEvent.click(screen.getByRole('button', { name: '시험 1' }))
+  const examButton = await screen.findByRole('button', { name: '12월 28일 시험자료' })
+  expect(examButton.hasAttribute('aria-current')).toBe(false)
+
+  fireEvent.click(examButton)
+  expect(await screen.findByRole('button', { name: '문제 1' })).toBeTruthy()
+  expect(examButton.getAttribute('aria-current')).toBe('true')
+})

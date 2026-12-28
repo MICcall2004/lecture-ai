@@ -34,6 +34,7 @@ export default function App() {
       onTab={setTab}
       onBack={() => setCourse('')}
       onOpen={setPath}
+      openPath={path}
     />
   )
   const reader = path.startsWith('exams/') ? (

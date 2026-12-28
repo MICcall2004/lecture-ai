@@ -38,9 +38,11 @@ function ExamIcon({ month, day, status }: { month: number | null; day: number | 
 export default function ExamList({
   course,
   onOpen,
+  openPath = '',
 }: {
   course: string
   onOpen: (name: string) => void
+  openPath?: string
 }) {
   const initialExams: Exam[] = []
   const [exams, setExams] = useState(initialExams)
@@ -90,7 +92,14 @@ export default function ExamList({
                   <ExamIcon month={info.month} day={info.day} status={exam.status} />
                   <div>
                     {exam.status === 'done' ? (
-                      <button type="button" className="row-btn" onClick={() => onOpen(exam.name)}>{info.label}</button>
+                      <button
+                        type="button"
+                        className="row-btn"
+                        aria-current={openPath === `exams/${encodeURIComponent(exam.name)}` || undefined}
+                        onClick={() => onOpen(exam.name)}
+                      >
+                        {info.label}
+                      </button>
                     ) : (
                       <b>{info.label}</b>
                     )}

@@ -18,9 +18,28 @@
 .shell .side .course-error { margin: 0 0 8px; padding: 8px 10px; font-size: 13px; }
 .shell .side .cta, .shell .list .cta, .shell .list .upload label { min-height: 38px; border-radius: 9px; font-size: 14px; font-weight: 600; }
 .shell > .list { flex: 0 0 320px; }
-.shell .list .top { justify-content: flex-end; min-height: 0; }
-.shell .list h2 { margin: 4px 4px 2px; font-size: 17px; font-weight: 600; }
-.shell .list .card { margin: 0; padding: 0 4px; border-radius: 0; }
+.shell .list .course-page { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-top: 4px; }
+.shell .list .course-page > * { grid-column: 1 / -1; min-width: 0; }
+.shell .list .top { grid-column: 2; grid-row: 1; justify-content: flex-end; min-height: 0; }
+.shell .list .pill { min-height: 0; margin: 0 4px 0 8px; padding: 5px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 500; }
+.shell .list h2 { grid-column: 1; grid-row: 1; margin: 0 0 0 4px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.shell .list .meta { display: none; }
+.shell .list .seg { margin: 12px 0 8px; padding: 2px; border-radius: 9px; }
+.shell .list .seg > * { padding: 5px 8px; border-radius: 7px; font-size: 13px; font-weight: 500; }
+.shell .list .seg .sel { font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+.shell .list .card { margin: 0; padding: 0; border-radius: 0; }
+.shell .list .rows { display: flex; flex-direction: column; gap: 2px; }
+.shell .list .rows li { gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px; }
+.shell .list .rows li:has([aria-current]) { background: var(--tint); }
+.shell .list .row-btn, .shell .list .rows li > div > b { font-size: 14px; font-weight: 500; }
+.shell .list .rows li:has([aria-current]) .row-btn { font-weight: 600; }
+.shell .list .rows li > div > small { font-size: 12.5px; }
+.shell .list .rows .date, .shell .list .rows .sq { width: 36px; height: 40px; border: 0; background: none; }
+.shell .list .date small { font-weight: 400; }
+.shell .list .date b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.shell .list .prog { width: 96px; margin-top: 5px; }
+.shell .list .prog i { height: 3px; }
+.shell .list .mini { min-height: 0; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 500; }
 .shell .list .chev, .shell .list .tag { display: none; }
 .shell > .doc { flex: 1; padding: 24px 32px; }
 .shell .doc > * { max-width: 760px; margin: 0 auto; }

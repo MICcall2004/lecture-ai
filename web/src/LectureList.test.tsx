@@ -259,3 +259,23 @@ test('opens done lecture on title button click while failed and queued titles ar
   expect(screen.queryByRole('button', { name: '12월 19일 강의' })).toBeNull()
   expect(screen.queryByRole('button', { name: '12월 18일 강의' })).toBeNull()
 })
+
+test('marks only the open lecture row button with aria-current and none when openPath is empty', async () => {
+  const lectures = [
+    { ...done, id: 'week 4', date: null, title: '가상 메모리' },
+    { ...done, id: '2026-12-20-1', date: '2026-12-20', title: '운영체제 개요' },
+  ]
+  stubFetch(vi.fn(() => Promise.resolve(jsonResponse(lectures))))
+  const { rerender } = render(
+    <LectureList course="os" onOpen={() => {}} openPath="lectures/week%204/note" />,
+  )
+
+  const openButton = await screen.findByRole('button', { name: '가상 메모리' })
+  const otherButton = screen.getByRole('button', { name: '운영체제 개요' })
+  expect(openButton.getAttribute('aria-current')).toBe('true')
+  expect(otherButton.hasAttribute('aria-current')).toBe(false)
+
+  rerender(<LectureList course="os" onOpen={() => {}} openPath="" />)
+  expect(openButton.hasAttribute('aria-current')).toBe(false)
+  expect(otherButton.hasAttribute('aria-current')).toBe(false)
+})
