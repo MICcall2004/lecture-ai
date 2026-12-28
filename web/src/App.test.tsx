@@ -48,7 +48,7 @@ test('opens note from home through course and goes back step by step', async () 
   render(<App />)
   expect(screen.getByRole('heading', { name: 'lecture-ai' })).toBeTruthy()
 
-  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /^영어 회화/ }))
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: '내 과목' })).toBeNull()
 
@@ -67,7 +67,7 @@ test('opens note from home through course and goes back step by step', async () 
 
 test('opens exam in ExamView, returns to exam tab, and reopens course at lecture tab', async () => {
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /^영어 회화/ }))
   fireEvent.click(await screen.findByRole('button', { name: '시험 1' }))
   fireEvent.click(await screen.findByRole('button', { name: '12월 28일 시험자료' }))
 
@@ -80,14 +80,14 @@ test('opens exam in ExamView, returns to exam tab, and reopens course at lecture
   expect(screen.queryByRole('button', { name: /운영체제 개요/ })).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: '과목' }))
-  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: /^영어 회화/ }))
   expect(await screen.findByRole('button', { name: /운영체제 개요/ })).toBeTruthy()
 })
 
 test('opens lecture from home and goes back to its course', async () => {
   render(<App />)
-  await screen.findByRole('button', { name: /영어 회화/ })
-  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  await screen.findByRole('button', { name: /^영어 회화/ })
+  fireEvent.click(screen.getByRole('button', { name: '21일 영어 회화 녹음 있음' }))
   fireEvent.click(screen.getByRole('button', { name: /운영체제 개요/ }))
   expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledWith(noteUrl)
@@ -108,7 +108,7 @@ test('wide first screen shows sidebar and calendar without the list pane', async
   const sidebar = renderWide()
   expect(await sidebar.findByRole('button', { name: /영어 회화/ })).toBeTruthy()
   expect(sidebar.getByRole('button', { name: '달력 홈' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '21' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: '21일 영어 회화 녹음 있음' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '강의 1' })).toBeNull()
   expect(document.querySelector('.list')).toBeNull()
 })
@@ -121,7 +121,7 @@ test('wide screen keeps the lecture list while a note is open and returns home',
   expect(screen.getByRole('button', { name: '운영체제 개요' })).toBeTruthy()
 
   fireEvent.click(sidebar.getByRole('button', { name: '달력 홈' }))
-  expect(screen.getByRole('button', { name: '21' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: '21일 영어 회화 녹음 있음' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '운영체제 개요' })).toBeNull()
 })
 
@@ -258,7 +258,7 @@ test('wide toolbar shows current location across home, lecture, and exam', async
 
 test('narrow screen omits the toolbar', async () => {
   render(<App />)
-  await screen.findByRole('button', { name: /영어 회화/ })
+  await screen.findByRole('button', { name: /^영어 회화/ })
   expect(document.querySelector('.main-bar')).toBeNull()
   expect(screen.queryByRole('button', { name: '과목 사이드바' })).toBeNull()
   expect(screen.queryByRole('button', { name: '강의 목록' })).toBeNull()
@@ -303,7 +303,7 @@ test('home course list and upload sheet show Korean title and upload to folder n
   const courseBtn = await screen.findByRole('button', { name: /기계학습/ })
   expect(courseBtn.querySelector('.sq')?.textContent).toBe('기')
 
-  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  fireEvent.click(screen.getByRole('button', { name: '21일 영어 회화 녹음 있음' }))
   fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
   const input = screen.getByLabelText('기계학습')
   expect(input.closest('li')?.querySelector('.sq')?.textContent).toBe('기')
@@ -368,7 +368,7 @@ test('timetable button sits outside courses section and opens TimetableEditor wi
   vi.stubGlobal('fetch', customFetch)
 
   renderWide()
-  await waitFor(() => expect(screen.getAllByRole('button', { name: /영어 회화/ })).toHaveLength(2))
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^영어 회화/ })).toHaveLength(2))
   const button = screen.getByRole('button', { name: '시간표' })
   expect(button.closest('.courses')).toBeNull()
 
@@ -419,4 +419,45 @@ test('keeps TimetableEditor inputs when switching between narrow and wide layout
   expect(screen.queryByRole('navigation', { name: '과목' })).toBeNull()
   expect((screen.getByLabelText('과목 이름') as HTMLInputElement).value).toBe('운영체제')
   expect((screen.getByLabelText('폴더 이름') as HTMLInputElement).value).toBe('operating-systems')
+})
+
+test('passes loaded term to home and clears both entries and term when reload fails', async () => {
+  let timetable = {
+    term: { start: '2026-09-01', end: '2026-12-19' },
+    courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  let failReload = false
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/timetable' && init?.method === 'PUT') {
+      timetable = JSON.parse(String(init.body))
+      failReload = true
+      return Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    }
+    if (url === '/api/timetable') {
+      return failReload
+        ? Promise.reject(new Error('network'))
+        : Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    }
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  render(<App />)
+  const day14 = await screen.findByRole('button', { name: '14일 기계학습 수업만' })
+  expect(Array.from(day14.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot k0 plan'])
+
+  fireEvent.click(screen.getByRole('button', { name: '21일 영어 회화 녹음 있음' }))
+  fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  expect(screen.queryByText('추천')).toBeNull()
+  expect(screen.queryByText('이날 수업 아님')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
+  await screen.findByDisplayValue('기계학습')
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await screen.findByRole('button', { name: '14' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '14' }).querySelectorAll('.dot')).toHaveLength(0)
+  expect(screen.getByRole('button', { name: /ml/ })).toBeTruthy()
 })

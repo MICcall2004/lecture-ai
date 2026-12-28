@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
-import { classesOn, courseColor, courseLabel, type Entry } from './timetable.ts'
+import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
 
@@ -29,11 +29,12 @@ function courseTag(lectures: Lecture[]) {
   return lectures.some((lecture) => lecture.status === 'failed') ? <span className="tag r">실패</span> : null
 }
 
-export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, entries = [] }: {
+export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, entries = [], term = null }: {
   onOpenCourse: (course: string) => void
   onOpenLecture: (course: string, lectureId: string) => void
   onOpenTimetable?: (courses: string[]) => void
   entries?: Entry[]
+  term?: Term | null
 }) {
   const initialSummary: CourseSummary[] = []
   const [summary, setSummary] = useState(initialSummary)
@@ -61,17 +62,14 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
   }, [reloadCount])
 
   const now = new Date()
-  const marks = summary.flatMap((course) => {
-    const color = courseColor(course.name, entries)
-    return course.lectures.flatMap((lecture, idx, list) =>
-      lecture.date && list.findIndex((item) => item.date === lecture.date) === idx ? [{ date: lecture.date, color }] : [],
-    )
-  })
+  const lectures = summary.flatMap((course) =>
+    course.lectures.flatMap((lecture) => (lecture.date ? [{ course: course.name, date: lecture.date }] : [])),
+  )
   const dayLectures = summary.flatMap((course) => {
     const color = courseColor(course.name, entries)
     return course.lectures.filter((lecture) => selected && lecture.date === selected).map((lecture) => ({ course: course.name, color, lecture }))
   })
-  const dayClasses = selected ? classesOn(entries, selected, now) : []
+  const dayClasses = selected && inTerm(selected, term) ? classesOn(entries, selected, now) : []
   const recordedCourses = new Set(dayLectures.map(({ course }) => course))
   const planned = dayClasses.filter((item) => !recordedCourses.has(item.course))
   const [selYear, selMonth, selDay] = selected ? selected.split('-').map(Number) : [0, 0, 0]
@@ -87,7 +85,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
       <div className="tt-bar">
         <button type="button" className="pill" onClick={() => onOpenTimetable?.(summary.map((course) => course.name))}>시간표</button>
       </div>
-      <Calendar today={localDate(now)} selected={selected} marks={marks} onSelect={setSelected} />
+      <Calendar today={localDate(now)} selected={selected} entries={entries} term={term} lectures={lectures} onSelect={setSelected} />
       {!selected ? (
         <p className="hint">날짜를 누르면 그날 녹음을 올릴 수 있어요</p>
       ) : (

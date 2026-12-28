@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { classesOn, courseColor, courseLabel, timetableError, type Entry, type Term } from './timetable.ts'
+import { calendarMarks, classesOn, courseColor, courseLabel, inTerm, timetableError, type Entry, type Term } from './timetable.ts'
 
 const valid: Entry = {
   course: 'operating-systems',
@@ -116,5 +116,66 @@ test('classesOn puts in-progress or closest class first on today', () => {
     'algo',
     'db',
     'os',
+  ])
+})
+
+test('inTerm returns true when term is null and includes start and end dates', () => {
+  const term: Term = { start: '2026-09-01', end: '2026-12-19' }
+  expect(inTerm('2026-12-28', null)).toBe(true)
+  expect(inTerm('2026-08-31', term)).toBe(false)
+  expect(inTerm('2026-09-01', term)).toBe(true)
+  expect(inTerm('2026-10-15', term)).toBe(true)
+  expect(inTerm('2026-12-19', term)).toBe(true)
+  expect(inTerm('2026-12-20', term)).toBe(false)
+})
+
+test('calendarMarks marks recorded days filled, class-only days in term empty, and skips empty dots outside term or when term is null', () => {
+  const entries: Entry[] = [
+    { course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+    { course: 'algo', title: '알고리즘', slots: [{ day: 0, start: '13:00', end: '14:15' }] },
+  ]
+  const term: Term = { start: '2026-09-01', end: '2026-12-19' }
+  const dates = ['2026-12-14', '2026-12-15', '2026-12-21']
+  const lectures = [
+    { course: 'os', date: '2026-12-14' },
+    { course: 'os', date: '2026-12-21' },
+    { course: 'ml', date: '2026-12-21' },
+  ]
+
+  expect(calendarMarks(entries, term, lectures, dates)).toEqual([
+    { date: '2026-12-14', course: 'os', label: '운영체제', color: 0, recorded: true },
+    { date: '2026-12-21', course: 'os', label: '운영체제', color: 0, recorded: true },
+    { date: '2026-12-21', course: 'ml', label: 'ml', color: null, recorded: true },
+    { date: '2026-12-14', course: 'algo', label: '알고리즘', color: 1, recorded: false },
+  ])
+
+  expect(calendarMarks(entries, null, lectures, dates)).toEqual([
+    { date: '2026-12-14', course: 'os', label: '운영체제', color: 0, recorded: true },
+    { date: '2026-12-21', course: 'os', label: '운영체제', color: 0, recorded: true },
+    { date: '2026-12-21', course: 'ml', label: 'ml', color: null, recorded: true },
+  ])
+})
+
+test('calendarMarks emits one mark per course per day for double slots or duplicate recordings', () => {
+  const entries: Entry[] = [
+    {
+      course: 'os',
+      title: '운영체제',
+      slots: [
+        { day: 0, start: '09:00', end: '10:15' },
+        { day: 0, start: '15:00', end: '16:15' },
+      ],
+    },
+  ]
+  const term: Term = { start: '2026-09-01', end: '2026-12-19' }
+  const dates = ['2026-12-07', '2026-12-14']
+  const lectures = [
+    { course: 'os', date: '2026-12-14' },
+    { course: 'os', date: '2026-12-14' },
+  ]
+
+  expect(calendarMarks(entries, term, lectures, dates)).toEqual([
+    { date: '2026-12-14', course: 'os', label: '운영체제', color: 0, recorded: true },
+    { date: '2026-12-07', course: 'os', label: '운영체제', color: 0, recorded: false },
   ])
 })
