@@ -6,16 +6,24 @@ import './timetable.css'
 const DAYS = ['월', '화', '수', '목', '금', '토', '일']
 const emptySlot = (): Slot => ({ day: 0, start: '', end: '' })
 
+function extractErrorMessage(status: number) {
+  if (status === 400) return 'png, jpg 사진만 올릴 수 있어요'
+  if (status === 413) return '사진이 너무 커요(10MB까지)'
+  return '시간표를 읽지 못했어요'
+}
+
 export default function TimetableEditor({ courses, onSaved, onClose }: {
   courses: string[]; onSaved: () => void; onClose: () => void
 }) {
   const listId = useId()
+  const photoId = useId()
   const initialEntries: Entry[] = []
   const [entries, setEntries] = useState(initialEntries)
   const [loadState, setLoadState] = useState('loading')
   const [hadSaved, setHadSaved] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState('')
+  const [extracting, setExtracting] = useState(false)
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -29,7 +37,7 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
   }, [])
 
   function updateEntry(index: number, next: Entry) {
-    setSaveError('')
+    setActionError('')
     setEntries((prev) => prev.map((item, i) => (i === index ? next : item)))
   }
 
@@ -38,8 +46,25 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
     updateEntry(entryIndex, { ...entry, slots: entry.slots.map((slot, j) => (j === slotIndex ? next : slot)) })
   }
 
+  async function extractPhoto(file: File) {
+    setExtracting(true); setActionError('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch('/api/timetable/extract', { method: 'POST', body: formData })
+      if (!res.ok) { setActionError(extractErrorMessage(res.status)); return }
+      const data: { courses?: Entry[] } = await res.json()
+      if (!Array.isArray(data.courses) || data.courses.length === 0) { setActionError('시간표를 읽지 못했어요'); return }
+      setEntries(data.courses)
+    } catch {
+      setActionError('시간표를 읽지 못했어요')
+    } finally {
+      setExtracting(false)
+    }
+  }
+
   async function save() {
-    setSaving(true); setSaveError('')
+    setSaving(true); setActionError('')
     try {
       const res = await fetch('/api/timetable', {
         method: 'PUT',
@@ -49,15 +74,15 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
       if (!res.ok) throw new Error()
       onSaved()
     } catch {
-      setSaveError('저장하지 못했어요')
+      setActionError('저장하지 못했어요')
     } finally {
       setSaving(false)
     }
   }
 
   const error = loadState === 'ready' ? timetableError(entries) : ''
-  const alert = loadState === 'error' ? '시간표를 불러오지 못했어요' : error || saveError
-  const disabled = loadState !== 'ready' || saving || Boolean(error) || (entries.length === 0 && !hadSaved)
+  const alert = loadState === 'error' ? '시간표를 불러오지 못했어요' : actionError || error
+  const disabled = loadState !== 'ready' || extracting || saving || Boolean(error) || (entries.length === 0 && !hadSaved)
 
   return (
     <div className="sheet tt-sheet" role="dialog" aria-labelledby="tt-title">
@@ -71,6 +96,23 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
           {loadState === 'loading' && <p className="tt-msg">불러오는 중…</p>}
           {loadState === 'ready' && (
             <>
+              <div className="tt-photo">
+                <label htmlFor={photoId}>사진으로 불러오기</label>
+                <input
+                  id={photoId}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  disabled={extracting || saving}
+                  onChange={async (event) => {
+                    const input = event.target
+                    const file = input.files?.[0]
+                    if (!file) return
+                    await extractPhoto(file)
+                    input.value = ''
+                  }}
+                />
+              </div>
+              {extracting && <p className="tt-msg">시간표를 읽는 중…</p>}
               {entries.map((entry, index) => (
                 <div key={index} className="tt-card">
                   <label className="tt-field"><span>과목 이름</span><input className="input" type="text" placeholder="예: 운영체제" value={entry.title} onChange={(e) => updateEntry(index, { ...entry, title: e.target.value })} /></label>
@@ -85,11 +127,11 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
                   ))}
                   <div className="tt-actions">
                     <button type="button" className="tt-add-slot" onClick={() => updateEntry(index, { ...entry, slots: [...entry.slots, emptySlot()] })}>＋ 시간 추가</button>
-                    <button type="button" className="tt-remove" onClick={() => { setSaveError(''); setEntries((prev) => prev.filter((_, i) => i !== index)) }}>빼기</button>
+                    <button type="button" className="tt-remove" onClick={() => { setActionError(''); setEntries((prev) => prev.filter((_, i) => i !== index)) }}>빼기</button>
                   </div>
                 </div>
               ))}
-              <button type="button" className="new-course" onClick={() => { setSaveError(''); setEntries((prev) => [...prev, { course: '', title: '', slots: [emptySlot()] }]) }}>＋ 과목 직접 추가</button>
+              <button type="button" className="new-course" onClick={() => { setActionError(''); setEntries((prev) => [...prev, { course: '', title: '', slots: [emptySlot()] }]) }}>＋ 과목 직접 추가</button>
             </>
           )}
         </div>
