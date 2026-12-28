@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { classesOn, courseLabel, timetableError, type Entry, type Term } from './timetable.ts'
+import { classesOn, courseColor, courseLabel, timetableError, type Entry, type Term } from './timetable.ts'
 
 const valid: Entry = {
   course: 'operating-systems',
@@ -12,6 +12,17 @@ test('courseLabel returns title when in timetable and course otherwise', () => {
   expect(courseLabel('operating-systems', [valid])).toBe('운영체제')
   expect(courseLabel('database-systems', [valid])).toBe('database-systems')
   expect(courseLabel('operating-systems', [])).toBe('operating-systems')
+})
+
+test('courseColor returns timetable position mod 8 and null when absent', () => {
+  const entries: Entry[] = Array.from({ length: 9 }, (_, index) => ({
+    course: `c-${index}`,
+    title: `과목${index}`,
+    slots: [],
+  }))
+  expect(entries.map((entry) => courseColor(entry.course, entries))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0])
+  expect(courseColor('missing', entries)).toBeNull()
+  expect(courseColor('c-0', [])).toBeNull()
 })
 
 test('returns empty string for empty list or valid entries', () => {

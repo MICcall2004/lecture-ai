@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import FileUpload from './FileUpload.tsx'
 import NewCourseForm from './NewCourseForm.tsx'
-import { courseLabel, type Entry } from './timetable.ts'
+import { courseColor, courseLabel, type Entry } from './timetable.ts'
 import './sheet.css'
 
 function uploadErrorMessage(status: number) {
@@ -62,11 +62,12 @@ export default function UploadSheet({
           {Number(month)}월 {Number(day)}일 어느 과목인가요?
         </h3>
         <ul className="rows">
-          {items.map((item, index) => {
+          {items.map((item) => {
             const label = item.title || courseLabel(item.course, entries)
+            const color = courseColor(item.course, entries)
             return (
               <li key={item.course} className={item.other ? 'other' : undefined}>
-                <span className={`sq c${index % 3}`} aria-hidden="true">
+                <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">
                   {label[0].toUpperCase()}
                 </span>
                 <div>

@@ -6,6 +6,11 @@ export function courseLabel(course: string, entries: Entry[]): string {
   return entries.find((entry) => entry.course === course)?.title || course
 }
 
+export function courseColor(course: string, entries: Entry[]): number | null {
+  const index = entries.findIndex((entry) => entry.course === course)
+  return index < 0 ? null : index % 8
+}
+
 function toMinutes(time: string): number {
   const [hours, minutes] = time.split(':').map(Number)
   return hours * 60 + minutes

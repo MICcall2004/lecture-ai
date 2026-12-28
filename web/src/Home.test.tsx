@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import Home from './Home.tsx'
+import Sidebar from './Sidebar.tsx'
 
 function jsonResponse(data: object) {
   return new Response(JSON.stringify(data), { status: 200 })
@@ -63,8 +64,7 @@ test('shows day lectures with course names, opens only done lectures, and opens 
 
   await act(() => vi.advanceTimersByTimeAsync(0))
   const day21 = screen.getByRole('button', { name: '21' })
-  expect(day21.querySelectorAll('.dot.c0')).toHaveLength(1)
-  expect(day21.querySelectorAll('.dot.c1')).toHaveLength(1)
+  expect(Array.from(day21.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot', 'dot'])
 
   fireEvent.click(day21)
   expect(screen.getByRole('heading', { name: '12월 21일 월요일' })).toBeTruthy()
@@ -229,4 +229,48 @@ test('shows unrecorded scheduled classes without duplicating recorded courses', 
   expect(sheetRows[0].textContent).toContain('추천')
   expect(sheetRows[1].textContent).toContain('database-systems')
   expect(sheetRows[1].textContent).toContain('이날 수업 아님')
+})
+
+test('uses matching course color classes across sidebar, home icons, planned classes, upload sheet, and calendar dots', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const entries = [
+    { course: 'algorithms', title: '알고리즘', slots: [{ day: 0, start: '13:00', end: '14:15' }] },
+    { course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+  ]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  render(
+    <>
+      <Sidebar course="operating-systems" entries={entries} onHome={() => {}} onOpenCourse={() => {}} />
+      <Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} />
+    </>,
+  )
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const sidebar = within(screen.getByRole('navigation', { name: '과목' }))
+  const home = within(document.querySelector('.home') as HTMLElement)
+
+  const sideOsClass = sidebar.getByRole('button', { name: /운영체제/ }).querySelector('.sq')?.className
+  const homeOsClass = home.getByRole('button', { name: /운영체제/ }).querySelector('.sq')?.className
+  expect(sideOsClass).toBe('sq k1')
+  expect(homeOsClass).toBe(sideOsClass)
+
+  const sideDbClass = sidebar.getByRole('button', { name: /database-systems/ }).querySelector('.sq')?.className
+  const homeDbClass = home.getByRole('button', { name: /database-systems/ }).querySelector('.sq')?.className
+  expect(sideDbClass).toBe('sq')
+  expect(homeDbClass).toBe(sideDbClass)
+
+  const day21 = home.getByRole('button', { name: '21' })
+  expect(day21.querySelectorAll('.dot.k1')).toHaveLength(1)
+  expect(Array.from(day21.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot', 'dot k1'])
+
+  fireEvent.click(day21)
+  expect(home.getByRole('button', { name: /Virtual Memory.*운영체제/ }).querySelector('.sq')?.className).toBe('sq k1')
+  expect(home.getByRole('button', { name: /B-Tree Index.*database-systems/ }).querySelector('.sq')?.className).toBe('sq')
+  expect(home.getByText('13:00–14:15 · 녹음 없음').closest('.row')?.querySelector('.sq')?.className).toBe('sq k0')
+
+  fireEvent.click(home.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  const sheet = within(screen.getByRole('dialog'))
+  expect(sheet.getByLabelText('운영체제').closest('li')?.querySelector('.sq')?.className).toBe('sq k1')
+  expect(sheet.getByLabelText('database-systems').closest('li')?.querySelector('.sq')?.className).toBe('sq')
 })

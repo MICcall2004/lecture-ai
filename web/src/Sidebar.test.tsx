@@ -48,8 +48,11 @@ test('displays timetable titles and first-character icons while opening folder n
 
   const dbButton = await screen.findByRole('button', { name: /데이터베이스/ })
   expect(dbButton.querySelector('.sq')?.textContent).toBe('데')
+  expect(dbButton.querySelector('.sq')?.className).toBe('sq k0')
   expect(dbButton.getAttribute('aria-current')).toBe('true')
-  expect(screen.getByRole('button', { name: /networks/ }).querySelector('.sq')?.textContent).toBe('N')
+  const netSq = screen.getByRole('button', { name: /networks/ }).querySelector('.sq')
+  expect(netSq?.textContent).toBe('N')
+  expect(netSq?.className).toBe('sq')
 
   fireEvent.click(dbButton)
   expect(onOpenCourse).toHaveBeenCalledWith('databases')

@@ -9,4 +9,4 @@
 .calendar .day b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 14.5px; font-weight: 600; }
 .calendar .day[aria-pressed="true"] b { background: var(--acc); color: #fff; }
 .calendar .dots { display: flex; gap: 3px; height: 6px; }
-.calendar .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.calendar .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--k, var(--mut)); }

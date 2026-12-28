@@ -15,7 +15,7 @@ export default function Calendar({
 }: {
   today: string
   selected: string
-  marks: { date: string; color: number }[]
+  marks: { date: string; color: number | null }[]
   onSelect: (date: string) => void
 }) {
   const [todayYear, todayMonth] = today.split('-').map(Number)
@@ -79,7 +79,7 @@ export default function Calendar({
               {marks
                 .filter((mark) => mark.date === date)
                 .map((mark, markIndex) => (
-                  <i key={markIndex} className={`dot c${mark.color}`} />
+                  <i key={markIndex} className={mark.color === null ? 'dot' : `dot k${mark.color}`} />
                 ))}
             </span>
           </button>

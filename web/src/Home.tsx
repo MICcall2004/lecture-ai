@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
-import { classesOn, courseLabel, type Entry } from './timetable.ts'
+import { classesOn, courseColor, courseLabel, type Entry } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
 
@@ -61,14 +61,16 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
   }, [reloadCount])
 
   const now = new Date()
-  const marks = summary.flatMap((course, index) =>
-    course.lectures.flatMap((lecture, idx, list) =>
-      lecture.date && list.findIndex((item) => item.date === lecture.date) === idx ? [{ date: lecture.date, color: index % 3 }] : [],
-    ),
-  )
-  const dayLectures = summary.flatMap((course, index) =>
-    course.lectures.filter((lecture) => selected && lecture.date === selected).map((lecture) => ({ course: course.name, color: index % 3, lecture })),
-  )
+  const marks = summary.flatMap((course) => {
+    const color = courseColor(course.name, entries)
+    return course.lectures.flatMap((lecture, idx, list) =>
+      lecture.date && list.findIndex((item) => item.date === lecture.date) === idx ? [{ date: lecture.date, color }] : [],
+    )
+  })
+  const dayLectures = summary.flatMap((course) => {
+    const color = courseColor(course.name, entries)
+    return course.lectures.filter((lecture) => selected && lecture.date === selected).map((lecture) => ({ course: course.name, color, lecture }))
+  })
   const dayClasses = selected ? classesOn(entries, selected, now) : []
   const recordedCourses = new Set(dayLectures.map(({ course }) => course))
   const planned = dayClasses.filter((item) => !recordedCourses.has(item.course))
@@ -100,7 +102,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
                 const status = statusText(lecture.status)
                 const body = (
                   <>
-                    <span className={`sq c${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                    <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
                     <div><b>{title}</b><small>{status ? `${label} · ${status}` : label}</small></div>
                     {done && <span className="chev" aria-hidden="true">›</span>}
                   </>
@@ -109,10 +111,11 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
               })}
               {planned.map((item, index) => {
                 const label = item.title || item.course
+                const color = courseColor(item.course, entries)
                 return (
                   <li key={`plan-${item.course}-${item.start}-${index}`}>
                     <div className="row planned">
-                      <span className="sq" aria-hidden="true">{label[0].toUpperCase()}</span>
+                      <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
                       <div><b>{label}</b><small>{`${item.start}–${item.end} · 녹음 없음`}</small></div>
                     </div>
                   </li>
@@ -128,12 +131,13 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
           <ul className="rows">
-            {summary.map((course, index) => {
+            {summary.map((course) => {
               const label = courseLabel(course.name, entries)
+              const color = courseColor(course.name, entries)
               return (
                 <li key={course.name}>
                   <button type="button" className="row" onClick={() => onOpenCourse(course.name)}>
-                    <span className={`sq c${index % 3}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                    <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
                     <div><b>{label}</b><small>{courseMeta(course)}</small></div>
                     {courseTag(course.lectures)}
                     <span className="chev" aria-hidden="true">›</span>

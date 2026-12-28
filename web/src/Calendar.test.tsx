@@ -19,13 +19,16 @@ test('shows two dots for two marks on the same day', () => {
   const marks = [
     { date: '2026-12-21', color: 0 },
     { date: '2026-12-21', color: 2 },
+    { date: '2026-12-22', color: null },
   ]
   render(<Calendar today={today} selected="" marks={marks} onSelect={() => {}} />)
   const day = screen.getByRole('button', { name: '21' })
   expect(day.querySelectorAll('.dot')).toHaveLength(2)
-  expect(day.querySelectorAll('.dot.c0')).toHaveLength(1)
-  expect(day.querySelectorAll('.dot.c2')).toHaveLength(1)
-  expect(document.querySelectorAll('.dot')).toHaveLength(2)
+  expect(day.querySelectorAll('.dot.k0')).toHaveLength(1)
+  expect(day.querySelectorAll('.dot.k2')).toHaveLength(1)
+  const grayDay = screen.getByRole('button', { name: '22' })
+  expect(Array.from(grayDay.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot'])
+  expect(document.querySelectorAll('.dot')).toHaveLength(3)
 })
 
 test('calls onSelect with the clicked date and marks only the selected day', () => {
