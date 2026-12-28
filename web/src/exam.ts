@@ -76,6 +76,5 @@ export function splitSummary(summary: string): { number: string; title: string; 
 
 export function resolveImages(markdown: string, examUrl: string): string {
   const base = examUrl.replace(/\/exams\/[^/]+$/, '')
-  if (base === examUrl) return markdown
-  return markdown.replaceAll('](exam_images/', `](${encodeURI(base)}/exam_images/`)
+  return markdown.replaceAll('](exam_images/', `](${base}/exam_images/`)
 }

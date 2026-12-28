@@ -136,7 +136,13 @@ test('resolveImages는 exam_images 링크만 API 경로로 바꾸고 외부 링�
       '![다른 그림](/api/courses/os/exam_images/exam/2.jpg)',
     ].join('\n\n'),
   )
-  expect(resolveImages('![그림](exam_images/exam/1.jpg)', '/api/courses/운영 체제/exams/exam')).toBe(
-    '![그림](/api/courses/%EC%9A%B4%EC%98%81%20%EC%B2%B4%EC%A0%9C/exam_images/exam/1.jpg)',
+})
+
+test('resolveImages는 이미 인코딩된 한글 과목 주소를 이중 인코딩하지 않는다', () => {
+  const result = resolveImages(
+    '![그림](exam_images/exam/1.jpg)',
+    '/api/courses/%EC%9A%B4%EC%98%81%20%EC%B2%B4%EC%A0%9C/exams/exam',
   )
+  expect(result).toBe('![그림](/api/courses/%EC%9A%B4%EC%98%81%20%EC%B2%B4%EC%A0%9C/exam_images/exam/1.jpg)')
+  expect(result).not.toContain('%25')
 })
