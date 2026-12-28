@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import ExamView from './ExamView.tsx'
+import type { QuizQuestion } from './quiz.ts'
 
 const examUrl = '/api/courses/os/exams/exam'
 const examMarkdown = `## 핵심 개념 요약
@@ -202,4 +203,109 @@ test('요약 탭 카드 안에 설명 그림과 캡션 글자를 보여준다', 
   expect(img.getAttribute('src')).toBe('/api/courses/os/exam_images/exam/1.jpg')
   expect(card?.contains(img)).toBe(true)
   expect(card?.contains(caption)).toBe(true)
+})
+
+const sampleQuiz = [
+  {
+    question: 'TLB의 역할은?',
+    options: ['주소 변환 캐시', '디스크 스케줄링', '교착상태 탐지', '파일 압축'],
+    answer: 0,
+    explanation: 'TLB는 최근 페이지 테이블 항목을 캐싱한다.',
+  },
+  {
+    question: '외부 단편화가 생기는 방식은?',
+    options: ['페이징', '세그멘테이션', '캐시', '파이프라인'],
+    answer: 1,
+    explanation: '세그멘테이션은 가변 크기여서 외부 단편화가 생긴다.',
+  },
+]
+
+function stubExamWithQuiz(quiz: QuizQuestion[] | null) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ markdown: examMarkdown, quiz }), { status: 200 }))),
+  )
+}
+
+test('quiz가 있으면 모의시험 탭에서 답을 고르고 채점하면 점수, 정답, 해설이 보인다', async () => {
+  stubExamWithQuiz(sampleQuiz)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '모의시험' }))
+  expect(screen.getByText('0 / 2 풀이 완료')).toBeTruthy()
+
+  const firstPick = screen.getByRole('radio', { name: '주소 변환 캐시' })
+  const secondPick = screen.getByRole('radio', { name: '페이징' })
+  expect(firstPick.getAttribute('name')).not.toBe(secondPick.getAttribute('name'))
+
+  fireEvent.click(screen.getByText('주소 변환 캐시'))
+  expect(screen.getByText('1 / 2 풀이 완료')).toBeTruthy()
+  fireEvent.click(screen.getByText('페이징'))
+  expect(screen.getByText('2 / 2 풀이 완료')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '채점하기' }))
+  expect(screen.getByText('50점 · 1 / 2 정답')).toBeTruthy()
+  expect(screen.getAllByText('정답')).toHaveLength(2)
+  expect(screen.getAllByText('내 답')).toHaveLength(2)
+  expect(screen.getByText('TLB는 최근 페이지 테이블 항목을 캐싱한다.')).toBeTruthy()
+  expect(screen.getByText('세그멘테이션은 가변 크기여서 외부 단편화가 생긴다.')).toBeTruthy()
+  expect(firstPick).toHaveProperty('disabled', true)
+  expect(secondPick).toHaveProperty('disabled', true)
+})
+
+test('틀린 문제만 보기는 틀린 문항만 남기고 다시 풀기는 선택과 채점을 지운다', async () => {
+  stubExamWithQuiz(sampleQuiz)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '모의시험' }))
+  fireEvent.click(screen.getByText('주소 변환 캐시'))
+  fireEvent.click(screen.getByText('페이징'))
+  fireEvent.click(screen.getByRole('button', { name: '채점하기' }))
+
+  fireEvent.click(screen.getByRole('button', { name: '틀린 문제만 보기' }))
+  expect(screen.queryByText(/TLB의 역할은\?/)).toBeNull()
+  expect(screen.getByText(/외부 단편화가 생기는 방식은\?/)).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '다시 풀기' }))
+  expect(screen.getByText('0 / 2 풀이 완료')).toBeTruthy()
+  expect(screen.getByText(/TLB의 역할은\?/)).toBeTruthy()
+  expect(screen.queryByText('50점 · 1 / 2 정답')).toBeNull()
+  const radio = screen.getByRole('radio', { name: '주소 변환 캐시' })
+  expect(radio).toHaveProperty('checked', false)
+  expect(radio).toHaveProperty('disabled', false)
+})
+
+test('요약 탭에 갔다 와도 고른 답이 남는다', async () => {
+  stubExamWithQuiz(sampleQuiz)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '모의시험' }))
+  fireEvent.click(screen.getByText('세그멘테이션'))
+  expect(screen.getByText('1 / 2 풀이 완료')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '요약' }))
+  expect(screen.getByText('주소를 나눈다.')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '모의시험' }))
+  expect(screen.getByText('1 / 2 풀이 완료')).toBeTruthy()
+  expect(screen.getByRole('radio', { name: '세그멘테이션' })).toHaveProperty('checked', true)
+})
+
+test('quiz가 null이면 모의시험 탭이 없다', async () => {
+  stubExamWithQuiz(null)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  expect(await screen.findByText('주소를 나눈다.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '모의시험' })).toBeNull()
+})
+
+test('하나도 안 풀고 채점하기를 눌러도 0점으로 채점된다', async () => {
+  stubExamWithQuiz(sampleQuiz)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '모의시험' }))
+  fireEvent.click(screen.getByRole('button', { name: '채점하기' }))
+  expect(screen.getByText('0점 · 0 / 2 정답')).toBeTruthy()
+  expect(screen.getAllByText('정답')).toHaveLength(2)
+  expect(screen.queryByText('내 답')).toBeNull()
 })
