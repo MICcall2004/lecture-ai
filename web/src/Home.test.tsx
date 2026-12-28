@@ -174,3 +174,66 @@ test('opens TimetableEditor from timetable button and reloads summary after save
   expect(fetchMock).toHaveBeenCalledTimes(4)
   expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/summary')
 })
+
+test('shows Korean course titles in course list, day lectures, and upload sheet while using folder names for actions', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const entries = [
+    { course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+  ]
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+    .mockResolvedValueOnce(new Response('', { status: 201 }))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  const onOpenCourse = vi.fn()
+  const onOpenLecture = vi.fn()
+  render(<Home entries={entries} onOpenCourse={onOpenCourse} onOpenLecture={onOpenLecture} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const courseBtn = screen.getByRole('button', { name: /운영체제/ })
+  expect(courseBtn.querySelector('.sq')?.textContent).toBe('운')
+  fireEvent.click(courseBtn)
+  expect(onOpenCourse).toHaveBeenCalledWith('operating-systems')
+
+  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  const lectureBtn = screen.getByRole('button', { name: /Virtual Memory.*운영체제/ })
+  expect(lectureBtn.querySelector('.sq')?.textContent).toBe('운')
+  fireEvent.click(lectureBtn)
+  expect(onOpenLecture).toHaveBeenCalledWith('operating-systems', '2026-12-21-1')
+
+  fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  const file = new File(['audio'], 'lecture.m4a')
+  const uploadInput = screen.getByLabelText('운영체제')
+  expect(uploadInput.closest('li')?.querySelector('.sq')?.textContent).toBe('운')
+  fireEvent.change(uploadInput, { target: { files: [file] } })
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/operating-systems/lectures')
+})
+
+test('calls onSaved after TimetableEditor saves', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const saved = {
+    courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} onSaved={onSaved} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onSaved).toHaveBeenCalledTimes(1)
+})

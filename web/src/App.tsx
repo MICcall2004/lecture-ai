@@ -1,21 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import CoursePage from './CoursePage.tsx'
 import ExamView from './ExamView.tsx'
 import Home from './Home.tsx'
 import NoteView from './NoteView.tsx'
 import Sidebar from './Sidebar.tsx'
+import { courseLabel, type Entry } from './timetable.ts'
 import Toolbar from './Toolbar.tsx'
 import { useWide } from './useWide.ts'
 import './shell.css'
 
 export default function App() {
   const wide = useWide()
+  const initialEntries: Entry[] = []
+  const [entries, setEntries] = useState(initialEntries)
+  const [timetableReload, setTimetableReload] = useState(0)
   const [course, setCourse] = useState('')
   const [tab, setTab] = useState('lectures')
   const [path, setPath] = useState('')
   const [hideSide, setHideSide] = useState(false)
   const [hideList, setHideList] = useState(false)
   const url = `/api/courses/${encodeURIComponent(course)}/${path}`
+  const label = courseLabel(course, entries)
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/timetable')
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data: { courses: Entry[] }) => {
+        if (active) setEntries(Array.isArray(data.courses) ? data.courses : [])
+      })
+      .catch(() => { if (active) setEntries([]) })
+    return () => { active = false }
+  }, [timetableReload])
 
   function openCourse(name: string) {
     setCourse(name)
@@ -35,11 +51,12 @@ export default function App() {
     setPath(`lectures/${encodeURIComponent(id)}/note`)
   }
 
-  const home = <Home onOpenCourse={openCourse} onOpenLecture={openLecture} />
+  const home = <Home entries={entries} onOpenCourse={openCourse} onOpenLecture={openLecture} onSaved={() => setTimetableReload((count) => count + 1)} />
   const list = (
     <CoursePage
       key={course}
       course={course}
+      label={label}
       tab={tab}
       onTab={setTab}
       onBack={() => setCourse('')}
@@ -57,11 +74,12 @@ export default function App() {
     const shellClass = ['shell', hideSide && 'hide-side', hideList && 'hide-list'].filter(Boolean).join(' ')
     return (
       <main className={shellClass}>
-        <Sidebar course={course} onHome={() => openCourse('')} onOpenCourse={openCourse} />
+        <Sidebar course={course} entries={entries} onHome={() => openCourse('')} onOpenCourse={openCourse} />
         {course !== '' && <div className="list">{list}</div>}
         <div className="doc">
           <Toolbar
             course={course}
+            label={label}
             path={path}
             hideSide={hideSide}
             hideList={hideList}

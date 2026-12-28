@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import NewCourseForm from './NewCourseForm.tsx'
+import { courseLabel, type Entry } from './timetable.ts'
 
 type CourseSummary = { name: string; lectures: { id: string }[]; materials: number }
 
-export default function Sidebar({ course, onHome, onOpenCourse }: {
+export default function Sidebar({ course, entries = [], onHome, onOpenCourse }: {
   course: string
+  entries?: Entry[]
   onHome: () => void
   onOpenCourse: (name: string) => void
 }) {
@@ -35,12 +37,15 @@ export default function Sidebar({ course, onHome, onOpenCourse }: {
       <button type="button" className="side-row" onClick={onHome}>달력 홈</button>
       <p className="side-label">내 과목 · {summary.length}</p>
       {loadFailed && <p className="course-error" role="alert">목록을 불러오지 못했어요</p>}
-      {summary.map(({ name, lectures, materials }) => (
-        <button key={name} type="button" className="side-row" aria-current={name === course || undefined} onClick={() => onOpenCourse(name)}>
-          <span className="sq" aria-hidden="true">{name[0].toUpperCase()}</span>
-          <span className="side-name">{name}<small>강의 {lectures.length}개 · PDF {materials}개</small></span>
-        </button>
-      ))}
+      {summary.map(({ name, lectures, materials }) => {
+        const label = courseLabel(name, entries)
+        return (
+          <button key={name} type="button" className="side-row" aria-current={name === course || undefined} onClick={() => onOpenCourse(name)}>
+            <span className="sq" aria-hidden="true">{label[0].toUpperCase()}</span>
+            <span className="side-name">{label}<small>강의 {lectures.length}개 · PDF {materials}개</small></span>
+          </button>
+        )
+      })}
       <div className="side-foot"><NewCourseForm onCreated={onOpenCourse} /></div>
     </nav>
   )

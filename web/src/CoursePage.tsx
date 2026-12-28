@@ -8,6 +8,7 @@ type Summary = { name: string; lectures: { id: string }[]; materials: number; ex
 
 export default function CoursePage({
   course,
+  label = course,
   tab,
   onTab,
   onBack,
@@ -15,6 +16,7 @@ export default function CoursePage({
   openPath = '',
 }: {
   course: string
+  label?: string
   tab: string
   onTab: (tab: string) => void
   onBack: () => void
@@ -85,7 +87,7 @@ export default function CoursePage({
         </button>
         {tab !== 'exams' && createButton('pill')}
       </div>
-      <h2>{course}</h2>
+      <h2>{label}</h2>
       {summary && (
         <p className="meta">
           강의 {summary.lectures.length}개 · PDF {summary.materials}개 · 시험자료 {summary.exams}개

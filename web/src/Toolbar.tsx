@@ -2,6 +2,7 @@ import { documentLabel } from './ExamList.tsx'
 
 export default function Toolbar({
   course,
+  label = course,
   path,
   hideSide,
   hideList,
@@ -10,6 +11,7 @@ export default function Toolbar({
   onFocus,
 }: {
   course: string
+  label?: string
   path: string
   hideSide: boolean
   hideList: boolean
@@ -52,10 +54,10 @@ export default function Toolbar({
           {course === '' ? (
             <strong>달력 홈</strong>
           ) : docTitle === '' ? (
-            <strong>{course}</strong>
+            <strong>{label}</strong>
           ) : (
             <>
-              <span>{course}</span>
+              <span>{label}</span>
               <span aria-hidden="true">›</span>
               <strong>{docTitle}</strong>
             </>

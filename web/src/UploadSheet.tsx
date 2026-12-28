@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import FileUpload from './FileUpload.tsx'
 import NewCourseForm from './NewCourseForm.tsx'
+import { courseLabel, type Entry } from './timetable.ts'
 import './sheet.css'
 
 function uploadErrorMessage(status: number) {
@@ -12,11 +13,13 @@ function uploadErrorMessage(status: number) {
 export default function UploadSheet({
   date,
   courses,
+  entries = [],
   onClose,
   onUploaded,
 }: {
   date: string
   courses: string[]
+  entries?: Entry[]
   onClose: () => void
   onUploaded: () => void
 }) {
@@ -33,24 +36,27 @@ export default function UploadSheet({
           {Number(month)}월 {Number(day)}일 어느 과목인가요?
         </h3>
         <ul className="rows">
-          {names.map((course, index) => (
-            <li key={course}>
-              <span className={`sq c${index % 3}`} aria-hidden="true">
-                {course[0].toUpperCase()}
-              </span>
-              <div>
-                <FileUpload
-                  id={`sheet-upload-${course}`}
-                  label={course}
-                  accept=".m4a,.mp3,.wav,.aac,.webm"
-                  url={`/api/courses/${encodeURIComponent(course)}/lectures`}
-                  date={date}
-                  errorMessage={uploadErrorMessage}
-                  onUploaded={onUploaded}
-                />
-              </div>
-            </li>
-          ))}
+          {names.map((course, index) => {
+            const label = courseLabel(course, entries)
+            return (
+              <li key={course}>
+                <span className={`sq c${index % 3}`} aria-hidden="true">
+                  {label[0].toUpperCase()}
+                </span>
+                <div>
+                  <FileUpload
+                    id={`sheet-upload-${course}`}
+                    label={label}
+                    accept=".m4a,.mp3,.wav,.aac,.webm"
+                    url={`/api/courses/${encodeURIComponent(course)}/lectures`}
+                    date={date}
+                    errorMessage={uploadErrorMessage}
+                    onUploaded={onUploaded}
+                  />
+                </div>
+              </li>
+            )
+          })}
         </ul>
         <NewCourseForm onCreated={(name) => setCreated((prev) => [...prev, name])} />
       </section>

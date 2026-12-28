@@ -1,6 +1,10 @@
 export type Slot = { day: number; start: string; end: string }
 export type Entry = { course: string; title: string; slots: Slot[] }
 
+export function courseLabel(course: string, entries: Entry[]): string {
+  return entries.find((entry) => entry.course === course)?.title || course
+}
+
 export function timetableError(entries: Entry[]): string {
   const courses = entries.map((entry) => entry.course)
   for (const [index, entry] of entries.entries()) {
