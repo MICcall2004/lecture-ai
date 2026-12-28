@@ -2,11 +2,6 @@ import { useEffect, useState } from 'react'
 
 type Exam = { name: string; status: string; error: string | null }
 
-function createErrorMessage(status: number) {
-  if (status === 400) return '노트가 없어서 만들 수 없어요'
-  return '만들지 못했어요'
-}
-
 export default function ExamList({
   course,
   onOpen,
@@ -18,9 +13,6 @@ export default function ExamList({
   const [exams, setExams] = useState(initialExams)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState('')
-  const [reloadCount, setReloadCount] = useState(0)
   const examsUrl = `/api/courses/${encodeURIComponent(course)}/exams`
 
   useEffect(() => {
@@ -45,36 +37,11 @@ export default function ExamList({
       active = false
       clearInterval(timer)
     }
-  }, [examsUrl, reloadCount])
-
-  async function createExam() {
-    setCreating(true)
-    setCreateError('')
-    try {
-      const res = await fetch(examsUrl, { method: 'POST' })
-      if (res.status === 202) {
-        setReloadCount((count) => count + 1)
-      } else {
-        setCreateError(createErrorMessage(res.status))
-      }
-    } catch {
-      setCreateError('만들지 못했어요')
-    } finally {
-      setCreating(false)
-    }
-  }
+  }, [examsUrl])
 
   return (
     <section>
       <h3>시험자료</h3>
-      <button type="button" className="pill" disabled={creating} onClick={createExam}>
-        시험자료 만들기
-      </button>
-      {createError && (
-        <p className="course-error" role="alert">
-          {createError}
-        </p>
-      )}
       {loadFailed && (
         <p className="course-error" role="alert">
           시험자료를 불러오지 못했어요

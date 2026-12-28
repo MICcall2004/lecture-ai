@@ -29,7 +29,7 @@ test('opens lectures of selected course and goes back', async () => {
     `/api/courses/${encodeURIComponent('영어 회화')}/lectures`,
   )
 
-  fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+  fireEvent.click(screen.getByRole('button', { name: '과목' }))
   expect(await screen.findByRole('button', { name: 'ml' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
 })
@@ -81,7 +81,7 @@ test('opens lecture note and returns to lecture list on back', async () => {
   expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
 })
 
-test('opens exam note and returns to lecture and exam lists on back', async () => {
+test('returns to exam tab from exam note and starts at lecture tab when course is reopened', async () => {
   const coursePrefix = `/api/courses/${encodeURIComponent('영어 회화')}`
   const lecturesUrl = `${coursePrefix}/lectures`
   const examsUrl = `${coursePrefix}/exams`
@@ -119,6 +119,7 @@ test('opens exam note and returns to lecture and exam lists on back', async () =
   render(<App />)
 
   fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
+  fireEvent.click(await screen.findByRole('button', { name: '시험' }))
   fireEvent.click(await screen.findByRole('button', { name: 'exam-2026-12-28' }))
   expect(await screen.findByRole('heading', { name: '중간고사 정리' })).toBeTruthy()
   expect(screen.getByText('핵심 개념 요약.')).toBeTruthy()
@@ -128,8 +129,13 @@ test('opens exam note and returns to lecture and exam lists on back', async () =
 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
-  expect(await screen.findByRole('button', { name: '운영체제 개요' })).toBeTruthy()
   expect(await screen.findByRole('heading', { name: '시험자료' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: 'exam-2026-12-28' })).toBeTruthy()
   expect(screen.queryByText('핵심 개념 요약.')).toBeNull()
+  expect(screen.queryByRole('button', { name: '운영체제 개요' })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '과목' }))
+  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
+  expect(await screen.findByRole('button', { name: '운영체제 개요' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: '시험자료' })).toBeNull()
 })

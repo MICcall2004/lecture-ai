@@ -31,61 +31,6 @@ test('opens done exam on click and shows creating status for queued and writing_
   expect(screen.getAllByText('만드는 중')).toHaveLength(2)
 })
 
-test('creates exam with POST and reloads list on 202 while disabling button during request', async () => {
-  let resolvePost: (res: Response) => void = () => {}
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(jsonResponse([]))
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolvePost = resolve
-        }),
-    )
-    .mockResolvedValueOnce(jsonResponse([{ name: 'exam', status: 'queued', error: null }]))
-  vi.stubGlobal('fetch', fetchMock)
-  render(<ExamList course="영어" onOpen={() => {}} />)
-  await screen.findByText('아직 시험자료가 없어요')
-
-  const button = screen.getByRole('button', { name: '시험자료 만들기' })
-  fireEvent.click(button)
-  expect(button).toHaveProperty('disabled', true)
-
-  await act(async () => {
-    resolvePost(new Response(JSON.stringify({ name: 'exam' }), { status: 202 }))
-  })
-  expect(await screen.findByText('만드는 중')).toBeTruthy()
-  expect(button).toHaveProperty('disabled', false)
-
-  const examsUrl = `/api/courses/${encodeURIComponent('영어')}/exams`
-  expect(fetchMock).toHaveBeenCalledTimes(3)
-  expect(fetchMock).toHaveBeenNthCalledWith(1, examsUrl)
-  expect(fetchMock).toHaveBeenNthCalledWith(2, examsUrl, { method: 'POST' })
-  expect(fetchMock).toHaveBeenNthCalledWith(3, examsUrl)
-})
-
-test('shows alert message on POST 400 and other failures', async () => {
-  const fetchMock = vi
-    .fn()
-    .mockResolvedValueOnce(jsonResponse([]))
-    .mockResolvedValueOnce(new Response('', { status: 400 }))
-    .mockResolvedValueOnce(new Response('', { status: 500 }))
-    .mockRejectedValueOnce(new Error('network'))
-  vi.stubGlobal('fetch', fetchMock)
-  render(<ExamList course="ml" onOpen={() => {}} />)
-  await screen.findByText('아직 시험자료가 없어요')
-
-  const button = screen.getByRole('button', { name: '시험자료 만들기' })
-  fireEvent.click(button)
-  expect((await screen.findByRole('alert')).textContent).toBe('노트가 없어서 만들 수 없어요')
-
-  fireEvent.click(button)
-  expect((await screen.findByRole('alert')).textContent).toBe('만들지 못했어요')
-
-  fireEvent.click(button)
-  expect((await screen.findByRole('alert')).textContent).toBe('만들지 못했어요')
-})
-
 test('shows failed error text and empty or load error messages', async () => {
   vi.stubGlobal(
     'fetch',
