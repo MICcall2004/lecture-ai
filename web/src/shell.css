@@ -9,8 +9,8 @@
 .shell .side-row[aria-current] { background: var(--tint); color: var(--ink); font-weight: 600; }
 .shell .side-name { min-width: 0; overflow-wrap: anywhere; }
 .shell .side-name small { font-size: 12px; font-weight: 400; }
-.shell .side .sq { width: 28px; height: 28px; border-radius: 7px; background: var(--soft); color: var(--mut); font-size: 13px; font-weight: 600; }
-.shell .side-row[aria-current] .sq { background: var(--acc); color: #fff; }
+.shell .side .sq { width: 28px; height: 28px; border-radius: 7px; font-size: 13px; font-weight: 600; }
+.shell .side-row[aria-current] .sq:not(.k0, .k1, .k2, .k3, .k4, .k5, .k6, .k7) { background: var(--acc); color: #fff; }
 .shell .side-foot { margin-top: auto; padding-top: 12px; }
 .shell .side .new-course { width: 100%; padding: 7px 8px; border-radius: 8px; color: var(--body); font-size: 13px; font-weight: 500; text-align: left; }
 .shell .side-foot label { font-size: 13px; color: var(--mut); }
