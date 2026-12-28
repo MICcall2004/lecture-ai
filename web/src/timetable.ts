@@ -1,5 +1,6 @@
 export type Slot = { day: number; start: string; end: string }
 export type Entry = { course: string; title: string; slots: Slot[] }
+export type Term = { start: string; end: string }
 
 export function courseLabel(course: string, entries: Entry[]): string {
   return entries.find((entry) => entry.course === course)?.title || course
@@ -41,7 +42,9 @@ export function classesOn(
     })
 }
 
-export function timetableError(entries: Entry[]): string {
+export function timetableError(entries: Entry[], term: Term): string {
+  if (Boolean(term.start) !== Boolean(term.end)) return '학기 시작일과 종료일을 모두 입력해 주세요'
+  if (term.start && term.end < term.start) return '학기 종료일은 시작일보다 빠를 수 없어요'
   const courses = entries.map((entry) => entry.course)
   for (const [index, entry] of entries.entries()) {
     if (!entry.title.trim()) return '과목 이름을 입력해 주세요'

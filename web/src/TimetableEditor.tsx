@@ -1,9 +1,10 @@
 import { useEffect, useId, useState } from 'react'
-import { timetableError, type Entry, type Slot } from './timetable.ts'
+import { timetableError, type Entry, type Slot, type Term } from './timetable.ts'
 import './sheet.css'
 import './timetable.css'
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일']
+const EMPTY_TERM: Term = { start: '', end: '' }
 const emptySlot = (): Slot => ({ day: 0, start: '', end: '' })
 
 function extractErrorMessage(status: number) {
@@ -19,6 +20,7 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
   const photoId = useId()
   const initialEntries: Entry[] = []
   const [entries, setEntries] = useState(initialEntries)
+  const [term, setTerm] = useState(EMPTY_TERM)
   const [loadState, setLoadState] = useState('loading')
   const [hadSaved, setHadSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -29,12 +31,22 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
     let active = true
     fetch('/api/timetable')
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { courses: Entry[] }) => {
-        if (active) { setEntries(data.courses); setHadSaved(data.courses.length > 0); setLoadState('ready') }
+      .then((data: { term?: Term | null; courses: Entry[] }) => {
+        if (active) {
+          setTerm(data.term ? { start: data.term.start, end: data.term.end } : EMPTY_TERM)
+          setEntries(data.courses)
+          setHadSaved(data.courses.length > 0 || Boolean(data.term))
+          setLoadState('ready')
+        }
       })
       .catch(() => { if (active) setLoadState('error') })
     return () => { active = false }
   }, [])
+
+  function updateTerm(next: Term) {
+    setActionError('')
+    setTerm(next)
+  }
 
   function updateEntry(index: number, next: Entry) {
     setActionError('')
@@ -69,7 +81,7 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
       const res = await fetch('/api/timetable', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ courses: entries }),
+        body: JSON.stringify({ term: term.start && term.end ? term : null, courses: entries }),
       })
       if (!res.ok) throw new Error()
       onSaved()
@@ -80,9 +92,10 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
     }
   }
 
-  const error = loadState === 'ready' ? timetableError(entries) : ''
+  const error = loadState === 'ready' ? timetableError(entries, term) : ''
   const alert = loadState === 'error' ? '시간표를 불러오지 못했어요' : actionError || error
-  const disabled = loadState !== 'ready' || extracting || saving || Boolean(error) || (entries.length === 0 && !hadSaved)
+  const hasInput = entries.length > 0 || Boolean(term.start || term.end)
+  const disabled = loadState !== 'ready' || extracting || saving || Boolean(error) || (!hasInput && !hadSaved)
 
   return (
     <div className="sheet tt-sheet" role="dialog" aria-labelledby="tt-title">
@@ -96,6 +109,16 @@ export default function TimetableEditor({ courses, onSaved, onClose }: {
           {loadState === 'loading' && <p className="tt-msg">불러오는 중…</p>}
           {loadState === 'ready' && (
             <>
+              <div className="tt-term">
+                <label className="tt-field">
+                  <span>학기 시작일</span>
+                  <input className="input" type="date" disabled={extracting} value={term.start} onChange={(e) => updateTerm({ ...term, start: e.target.value })} />
+                </label>
+                <label className="tt-field">
+                  <span>학기 종료일</span>
+                  <input className="input" type="date" disabled={extracting} value={term.end} onChange={(e) => updateTerm({ ...term, end: e.target.value })} />
+                </label>
+              </div>
               <div className="tt-photo">
                 <label htmlFor={photoId}>사진으로 불러오기</label>
                 <input

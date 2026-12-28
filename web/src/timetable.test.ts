@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest'
-import { classesOn, courseLabel, timetableError, type Entry } from './timetable.ts'
+import { classesOn, courseLabel, timetableError, type Entry, type Term } from './timetable.ts'
 
 const valid: Entry = {
   course: 'operating-systems',
   title: '운영체제',
   slots: [{ day: 0, start: '09:00', end: '10:15' }],
 }
+const emptyTerm: Term = { start: '', end: '' }
 
 test('courseLabel returns title when in timetable and course otherwise', () => {
   expect(courseLabel('operating-systems', [valid])).toBe('운영체제')
@@ -14,31 +15,39 @@ test('courseLabel returns title when in timetable and course otherwise', () => {
 })
 
 test('returns empty string for empty list or valid entries', () => {
-  expect(timetableError([])).toBe('')
-  expect(timetableError([valid])).toBe('')
+  expect(timetableError([], emptyTerm)).toBe('')
+  expect(timetableError([valid], emptyTerm)).toBe('')
+  expect(timetableError([valid], { start: '2026-09-01', end: '2026-12-19' })).toBe('')
+  expect(timetableError([valid], { start: '2026-09-01', end: '2026-09-01' })).toBe('')
+})
+
+test('rejects partial term or end before start', () => {
+  expect(timetableError([valid], { start: '2026-09-01', end: '' })).toBe('학기 시작일과 종료일을 모두 입력해 주세요')
+  expect(timetableError([valid], { start: '', end: '2026-12-19' })).toBe('학기 시작일과 종료일을 모두 입력해 주세요')
+  expect(timetableError([valid], { start: '2026-12-19', end: '2026-09-01' })).toBe('학기 종료일은 시작일보다 빠를 수 없어요')
 })
 
 test('rejects blank title', () => {
-  expect(timetableError([{ ...valid, title: '   ' }])).not.toBe('')
+  expect(timetableError([{ ...valid, title: '   ' }], emptyTerm)).not.toBe('')
 })
 
 test('rejects invalid course folder name', () => {
-  expect(timetableError([{ ...valid, course: '' }])).not.toBe('')
-  expect(timetableError([{ ...valid, course: 'OS' }])).not.toBe('')
-  expect(timetableError([{ ...valid, course: 'os_1' }])).not.toBe('')
-  expect(timetableError([{ ...valid, course: 'os 1' }])).not.toBe('')
+  expect(timetableError([{ ...valid, course: '' }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, course: 'OS' }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, course: 'os_1' }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, course: 'os 1' }], emptyTerm)).not.toBe('')
 })
 
 test('rejects duplicate course folder name', () => {
-  expect(timetableError([valid, { ...valid, title: '운영체제2' }])).not.toBe('')
+  expect(timetableError([valid, { ...valid, title: '운영체제2' }], emptyTerm)).not.toBe('')
 })
 
 test('rejects missing time or end not after start', () => {
-  expect(timetableError([{ ...valid, slots: [] }])).not.toBe('')
-  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '', end: '10:15' }] }])).not.toBe('')
-  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '09:00', end: '' }] }])).not.toBe('')
-  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '10:15', end: '10:15' }] }])).not.toBe('')
-  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '10:15', end: '09:00' }] }])).not.toBe('')
+  expect(timetableError([{ ...valid, slots: [] }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '', end: '10:15' }] }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '09:00', end: '' }] }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '10:15', end: '10:15' }] }], emptyTerm)).not.toBe('')
+  expect(timetableError([{ ...valid, slots: [{ day: 0, start: '10:15', end: '09:00' }] }], emptyTerm)).not.toBe('')
 })
 
 test('classesOn returns only slots for that weekday sorted by start time', () => {
