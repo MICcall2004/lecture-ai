@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -85,6 +85,69 @@ def test_upload_second_lecture_same_day_increments_id(tmp_path: Path) -> None:
     assert first.status_code == 201
     assert second.status_code == 201
     assert second.json() == {"id": f"{date.today()}-2"}
+
+
+def test_upload_lecture_with_lecture_date(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.post(
+        "/api/courses/os/lectures",
+        files={"file": ("a.m4a", b"abc")},
+        data={"lecture_date": "2026-12-14"},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {"id": "2026-12-14-1"}
+    assert (data_dir / "os" / "audio" / "2026-12-14-1.m4a").read_bytes() == b"abc"
+    queued = jobs.list_jobs("os", db_path=data_dir / "jobs.db")
+    assert len(queued) == 1
+    assert queued[0]["target"] == "2026-12-14-1"
+
+
+def test_upload_lecture_skips_id_used_by_old_note_or_transcript(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "notes" / "2026-12-14-1.md").write_text("# 옛 노트", encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    first = client.post(
+        "/api/courses/os/lectures",
+        files={"file": ("a.m4a", b"1")},
+        data={"lecture_date": "2026-12-14"},
+    )
+
+    assert first.status_code == 201
+    assert first.json() == {"id": "2026-12-14-2"}
+
+    (data_dir / "os" / "transcripts" / "2026-12-14-3.json").write_text("{}", encoding="utf-8")
+    second = client.post(
+        "/api/courses/os/lectures",
+        files={"file": ("b.m4a", b"2")},
+        data={"lecture_date": "2026-12-14"},
+    )
+
+    assert second.status_code == 201
+    assert second.json() == {"id": "2026-12-14-4"}
+
+
+def test_upload_lecture_rejects_future_date_without_creating_file(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    audio_dir = data_dir / "os" / "audio"
+    client = TestClient(create_app(data_dir=data_dir))
+    future_date = (date.today() + timedelta(days=1)).isoformat()
+
+    response = client.post(
+        "/api/courses/os/lectures",
+        files={"file": ("a.m4a", b"abc")},
+        data={"lecture_date": future_date},
+    )
+
+    assert response.status_code == 422
+    assert list(audio_dir.iterdir()) == []
+    assert jobs.list_jobs("os", db_path=data_dir / "jobs.db") == []
 
 
 def test_upload_lecture_rejects_invalid_extension_and_oversized_file(
@@ -377,3 +440,41 @@ def test_skips_web_mount_when_index_html_missing(tmp_path: Path) -> None:
     courses = client.get("/api/courses")
     assert courses.status_code == 200
     assert courses.json() == []
+
+
+def test_summary_returns_courses_with_lectures_and_counts(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+    assert client.get("/api/summary").json() == []
+
+    storage.ensure_course_dirs("ml", data_dir)
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "audio" / "2026-12-14-1.m4a").write_bytes(b"a")
+    (data_dir / "os" / "notes" / "2026-12-14-1.md").write_text("# 프로세스\n\n내용", encoding="utf-8")
+    (data_dir / "os" / "materials" / "ch1.pdf").write_bytes(b"%PDF")
+    (data_dir / "os" / "materials" / "ch2.pdf").write_bytes(b"%PDF")
+    (data_dir / "os" / "materials" / "note.txt").write_text("ignore", encoding="utf-8")
+    (data_dir / "os" / "exam.md").write_text("# 시험", encoding="utf-8")
+    jobs.add_job("os", "exam", "exam-2026-12-27", db_path=data_dir / "jobs.db")
+
+    response = client.get("/api/summary")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {"name": "ml", "lectures": [], "materials": 0, "exams": 0},
+        {
+            "name": "os",
+            "lectures": [
+                {
+                    "id": "2026-12-14-1",
+                    "date": "2026-12-14",
+                    "title": "프로세스",
+                    "status": "done",
+                    "error": None,
+                }
+            ],
+            "materials": 2,
+            "exams": 2,
+        },
+    ]
+    assert client.get("/api/courses").json() == ["ml", "os"]

@@ -6,7 +6,7 @@ import re
 import shutil
 import threading
 
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -26,12 +26,12 @@ class CourseCreate(BaseModel):
     name: str = Field(pattern=COURSE_NAME_PATTERN)
 
 
-def next_lecture_id(audio_dir: Path, today: date) -> str:
-    """오늘 날짜로 아직 안 쓴 강의 id(2026-12-25-1, -2, ...)를 반환한다."""
+def next_lecture_id(dirs: list[Path], day: date) -> str:
+    """해당 날짜로 audio·transcripts·notes 어디에도 없는 강의 id를 반환한다."""
     n = 1
-    while any(p.is_file() for p in audio_dir.glob(f"{today}-{n}.*")):
+    while any(p.is_file() for d in dirs for p in d.glob(f"{day}-{n}.*")):
         n += 1
-    return f"{today}-{n}"
+    return f"{day}-{n}"
 
 
 def next_exam_name(used: set[str], today: date) -> str:
@@ -115,8 +115,16 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         return items
 
     @app.post("/api/courses/{course}/lectures", status_code=201)
-    def upload_lecture(course: str, file: UploadFile) -> dict[str, str]:
+    def upload_lecture(
+        course: str,
+        file: UploadFile,
+        lecture_date: date | None = Form(None),
+    ) -> dict[str, str]:
         course_path_or_404(course)
+        today = date.today()
+        target_date = lecture_date or today
+        if target_date > today:
+            raise HTTPException(status_code=422, detail="미래 날짜는 지정할 수 없습니다.")
         audio_dir = storage.get_dir(course, "audio", data_dir)
         ext = Path(file.filename or "").suffix.lower()
         if ext not in LECTURE_EXTENSIONS:
@@ -124,8 +132,13 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         if file.size is not None and file.size > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
         audio_dir.mkdir(parents=True, exist_ok=True)
+        lecture_dirs = [
+            audio_dir,
+            storage.get_dir(course, "transcripts", data_dir),
+            storage.get_dir(course, "notes", data_dir),
+        ]
         with upload_lock:
-            lecture_id = next_lecture_id(audio_dir, date.today())
+            lecture_id = next_lecture_id(lecture_dirs, target_date)
             target = audio_dir / f"{lecture_id}{ext}"
             target.touch(exist_ok=False)
         try:
@@ -226,6 +239,18 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         if not exam_path.is_file():
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
         return {"name": name, "markdown": exam_path.read_text(encoding="utf-8")}
+
+    @app.get("/api/summary")
+    def list_summary() -> list[dict[str, object]]:
+        return [
+            {
+                "name": course,
+                "lectures": list_lectures(course),
+                "materials": len(list_materials(course)),
+                "exams": len(list_exams(course)),
+            }
+            for course in list_courses()
+        ]
 
     if (web_dist / "index.html").is_file():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
