@@ -175,3 +175,31 @@ test('뒤로와 탭 사이에 시험자료 태그와 이름을 보여주고 전�
   expect(plain.container.querySelector('.card')?.contains(screen.getByText('시험자료'))).toBe(false)
   expect(screen.getByText('첫 시험자료')).toBeTruthy()
 })
+
+test('요약 탭 카드 안에 설명 그림과 캡션 글자를 보여준다', async () => {
+  stubExam(`## 핵심 개념 요약
+### 1. 가상 메모리
+주소를 나눈다.
+
+![페이지 테이블 구조](exam_images/exam/1.jpg)
+
+페이지 테이블 구조 (AI 생성 그림)
+
+## 용어 정리표
+| 용어 | 영어 원문 | 설명 |
+| --- | --- | --- |
+| 페이지 | page | 고정 크기 블록 |
+
+## 예상 문제와 답
+### 문제 1
+이유는?`)
+
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const img = await screen.findByRole('img', { name: '페이지 테이블 구조' })
+  const caption = screen.getByText('페이지 테이블 구조 (AI 생성 그림)')
+  const card = container.querySelector('.summary-card')
+  expect(img.getAttribute('src')).toBe('/api/courses/os/exam_images/exam/1.jpg')
+  expect(card?.contains(img)).toBe(true)
+  expect(card?.contains(caption)).toBe(true)
+})

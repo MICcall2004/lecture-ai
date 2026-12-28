@@ -406,6 +406,41 @@ def test_get_exam_returns_markdown_and_rejects_invalid_names(tmp_path: Path) -> 
     assert client.get("/api/courses/os/exams/exam-x").status_code == 404
 
 
+def test_get_exam_image_returns_jpeg(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    image_dir = data_dir / "os" / "exam_images" / "exam"
+    image_dir.mkdir(parents=True)
+    (image_dir / "1.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.get("/api/courses/os/exam_images/exam/1.jpg")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content == b"\xff\xd8\xff\xd9"
+
+
+def test_get_exam_image_returns_404_for_missing_or_invalid(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    bad_dir = data_dir / "os" / "exam_images" / "notes"
+    bad_dir.mkdir(parents=True)
+    (bad_dir / "1.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    missing_image = client.get("/api/courses/os/exam_images/exam/1.jpg")
+    invalid_name = client.get("/api/courses/os/exam_images/notes/1.jpg")
+    missing_course = client.get("/api/courses/missing/exam_images/exam/1.jpg")
+
+    assert missing_image.status_code == 404
+    assert missing_image.json()["detail"] == "그림을 찾을 수 없습니다."
+    assert invalid_name.status_code == 404
+    assert invalid_name.json()["detail"] == "그림을 찾을 수 없습니다."
+    assert missing_course.status_code == 404
+    assert missing_course.json()["detail"] == "과목을 찾을 수 없습니다."
+
+
 def test_serves_built_web_dist_without_shadowing_api(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
     (data_dir / "os").mkdir(parents=True)
