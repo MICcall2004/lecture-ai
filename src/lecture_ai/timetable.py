@@ -73,10 +73,11 @@ def load_timetable(data_dir: Path) -> dict:
     """timetable.json을 읽어 검증된 시간표 딕셔너리를 반환한다."""
     path = Path(data_dir) / TIMETABLE_FILENAME
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        return Timetable.model_validate(raw).model_dump()
-    except (OSError, ValueError):
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {"courses": []}
+    raw = json.loads(text)
+    return Timetable.model_validate(raw).model_dump()
 
 
 def save_timetable(data_dir: Path, timetable: dict) -> None:

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
 import { classesOn, courseLabel, type Entry } from './timetable.ts'
-import TimetableEditor from './TimetableEditor.tsx'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
 
@@ -30,11 +29,11 @@ function courseTag(lectures: Lecture[]) {
   return lectures.some((lecture) => lecture.status === 'failed') ? <span className="tag r">실패</span> : null
 }
 
-export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSaved }: {
+export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, entries = [] }: {
   onOpenCourse: (course: string) => void
   onOpenLecture: (course: string, lectureId: string) => void
+  onOpenTimetable?: (courses: string[]) => void
   entries?: Entry[]
-  onSaved?: () => void
 }) {
   const initialSummary: CourseSummary[] = []
   const [summary, setSummary] = useState(initialSummary)
@@ -42,7 +41,6 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
   const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [timetableOpen, setTimetableOpen] = useState(false)
   const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
@@ -84,6 +82,9 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
         <h2 className="hero">수업 녹음만 올리면,<br />강의노트부터 시험 정리까지</h2>
       </div>
       {loadFailed && <p className="error" role="alert">목록을 불러오지 못했어요</p>}
+      <div className="tt-bar">
+        <button type="button" className="pill" onClick={() => onOpenTimetable?.(summary.map((course) => course.name))}>시간표</button>
+      </div>
       <Calendar today={localDate(now)} selected={selected} marks={marks} onSelect={setSelected} />
       {!selected ? (
         <p className="hint">날짜를 누르면 그날 녹음을 올릴 수 있어요</p>
@@ -122,10 +123,7 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
         </section>
       )}
       <section className="card courses">
-        <div className="ch">
-          <div><h3>내 과목</h3><small>{summary.length}개</small></div>
-          <button type="button" className="mini" onClick={() => setTimetableOpen(true)}>시간표</button>
-        </div>
+        <div className="ch"><h3>내 과목</h3><small>{summary.length}개</small></div>
         {!loaded && !loadFailed && <p className="empty">불러오는 중…</p>}
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
@@ -149,9 +147,6 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
       {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {sheetOpen && selected && (
         <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} classes={dayClasses} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
-      )}
-      {timetableOpen && (
-        <TimetableEditor courses={summary.map((course) => course.name)} onClose={() => setTimetableOpen(false)} onSaved={() => { setTimetableOpen(false); setReloadCount((count) => count + 1); onSaved?.() }} />
       )}
     </div>
   )

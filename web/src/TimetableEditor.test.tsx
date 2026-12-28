@@ -296,7 +296,7 @@ test('keeps existing list and shows error when photo extraction returns empty co
   expect(screen.getByDisplayValue('운영체제')).toBeTruthy()
 })
 
-test('disables file picker and save button while reading timetable photo', async () => {
+test('disables file picker, form fields, and save button while reading timetable photo but keeps close enabled', async () => {
   const saved = {
     courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
   }
@@ -311,20 +311,40 @@ test('disables file picker and save button while reading timetable photo', async
         }),
     )
   vi.stubGlobal('fetch', fetchMock)
-  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={() => {}} />)
+  const onClose = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={onClose} />)
 
   await screen.findByDisplayValue('운영체제')
   const fileInput = screen.getByLabelText('사진으로 불러오기') as HTMLInputElement
   const saveButton = screen.getByRole('button', { name: '1과목 저장' }) as HTMLButtonElement
+  const titleInput = screen.getByLabelText('과목 이름')
+  const folderInput = screen.getByLabelText('폴더 이름')
+  const daySelect = screen.getByLabelText('요일')
+  const startInput = screen.getByLabelText('시작 시간')
+  const endInput = screen.getByLabelText('종료 시간')
+  const addSlotButton = screen.getByRole('button', { name: '＋ 시간 추가' })
+  const removeButton = screen.getByRole('button', { name: '빼기' })
+  const addCourseButton = screen.getByRole('button', { name: '＋ 과목 직접 추가' })
+  const closeButton = screen.getByRole('button', { name: '닫기' }) as HTMLButtonElement
   expect(saveButton.disabled).toBe(false)
 
   fireEvent.change(fileInput, { target: { files: [new File(['img'], 'tt.png', { type: 'image/png' })] } })
   expect(screen.getByText('시간표를 읽는 중…')).toBeTruthy()
   expect(fileInput.disabled).toBe(true)
   expect(saveButton.disabled).toBe(true)
+  for (const control of [titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
+    expect(control.matches(':disabled')).toBe(true)
+  }
+  expect(closeButton.disabled).toBe(false)
+  expect(closeButton.matches(':disabled')).toBe(false)
+  fireEvent.click(closeButton)
+  expect(onClose).toHaveBeenCalledTimes(1)
 
   resolveExtract()
   await waitFor(() => expect(saveButton.disabled).toBe(false))
   expect(fileInput.disabled).toBe(false)
+  for (const control of [titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
+    expect(control.matches(':disabled')).toBe(false)
+  }
   expect(screen.queryByText('시간표를 읽는 중…')).toBeNull()
 })

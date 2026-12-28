@@ -5,6 +5,7 @@ import Home from './Home.tsx'
 import NoteView from './NoteView.tsx'
 import Sidebar from './Sidebar.tsx'
 import { courseLabel, type Entry } from './timetable.ts'
+import TimetableEditor from './TimetableEditor.tsx'
 import Toolbar from './Toolbar.tsx'
 import { useWide } from './useWide.ts'
 import './shell.css'
@@ -14,6 +15,9 @@ export default function App() {
   const initialEntries: Entry[] = []
   const [entries, setEntries] = useState(initialEntries)
   const [timetableReload, setTimetableReload] = useState(0)
+  const [timetableOpen, setTimetableOpen] = useState(false)
+  const initialCourses: string[] = []
+  const [timetableCourses, setTimetableCourses] = useState(initialCourses)
   const [course, setCourse] = useState('')
   const [tab, setTab] = useState('lectures')
   const [path, setPath] = useState('')
@@ -51,7 +55,12 @@ export default function App() {
     setPath(`lectures/${encodeURIComponent(id)}/note`)
   }
 
-  const home = <Home entries={entries} onOpenCourse={openCourse} onOpenLecture={openLecture} onSaved={() => setTimetableReload((count) => count + 1)} />
+  function openTimetable(courses: string[]) {
+    setTimetableCourses(courses)
+    setTimetableOpen(true)
+  }
+
+  const home = <Home entries={entries} onOpenCourse={openCourse} onOpenLecture={openLecture} onOpenTimetable={openTimetable} />
   const list = (
     <CoursePage
       key={course}
@@ -70,35 +79,42 @@ export default function App() {
     <NoteView url={url} onBack={() => setPath('')} />
   )
 
-  if (wide) {
-    const shellClass = ['shell', hideSide && 'hide-side', hideList && 'hide-list'].filter(Boolean).join(' ')
-    return (
-      <main className={shellClass}>
-        <Sidebar course={course} entries={entries} onHome={() => openCourse('')} onOpenCourse={openCourse} />
-        {course !== '' && <div className="list">{list}</div>}
-        <div className="doc">
-          <Toolbar
-            course={course}
-            label={label}
-            path={path}
-            hideSide={hideSide}
-            hideList={hideList}
-            onToggleSide={() => setHideSide((v) => !v)}
-            onToggleList={() => setHideList((v) => !v)}
-            onFocus={toggleFocus}
-          />
-          <div className="doc-body" key={url}>
-            {course === '' ? home : path === '' ? <p className="pick">강의나 시험자료를 고르세요</p> : reader}
-          </div>
-        </div>
-      </main>
-    )
-  }
-
+  const shellClass = ['shell', hideSide && 'hide-side', hideList && 'hide-list'].filter(Boolean).join(' ')
   return (
-    <main>
-      <h1>lecture-ai</h1>
-      {course === '' ? home : path === '' ? list : reader}
-    </main>
+    <>
+      {wide ? (
+        <main className={shellClass}>
+          <Sidebar course={course} entries={entries} onHome={() => openCourse('')} onOpenCourse={openCourse} />
+          {course !== '' && <div className="list">{list}</div>}
+          <div className="doc">
+            <Toolbar
+              course={course}
+              label={label}
+              path={path}
+              hideSide={hideSide}
+              hideList={hideList}
+              onToggleSide={() => setHideSide((v) => !v)}
+              onToggleList={() => setHideList((v) => !v)}
+              onFocus={toggleFocus}
+            />
+            <div className="doc-body" key={url}>
+              {course === '' ? home : path === '' ? <p className="pick">강의나 시험자료를 고르세요</p> : reader}
+            </div>
+          </div>
+        </main>
+      ) : (
+        <main>
+          <h1>lecture-ai</h1>
+          {course === '' ? home : path === '' ? list : reader}
+        </main>
+      )}
+      {timetableOpen && (
+        <TimetableEditor
+          courses={timetableCourses}
+          onClose={() => setTimetableOpen(false)}
+          onSaved={() => { setTimetableOpen(false); setTimetableReload((count) => count + 1) }}
+        />
+      )}
+    </>
   )
 }
