@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
@@ -96,4 +96,57 @@ test('opens lecture from home and goes back to its course', async () => {
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
   expect(await screen.findByRole('button', { name: /운영체제 개요/ })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: '내 과목' })).toBeNull()
+})
+
+function renderWide() {
+  vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+  render(<App />)
+  return within(screen.getByRole('navigation', { name: '과목' }))
+}
+
+test('wide first screen shows sidebar and calendar without the list pane', async () => {
+  const sidebar = renderWide()
+  expect(await sidebar.findByRole('button', { name: /영어 회화/ })).toBeTruthy()
+  expect(sidebar.getByRole('button', { name: '달력 홈' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '21' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '강의 1' })).toBeNull()
+  expect(document.querySelector('.list')).toBeNull()
+})
+
+test('wide screen keeps the lecture list while a note is open and returns home', async () => {
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
+  expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '운영체제 개요' })).toBeTruthy()
+
+  fireEvent.click(sidebar.getByRole('button', { name: '달력 홈' }))
+  expect(screen.getByRole('button', { name: '21' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '운영체제 개요' })).toBeNull()
+})
+
+test('wide screen closes the note when another course is picked', async () => {
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
+  await screen.findByText('프로세스는 실행 중인 프로그램이다.')
+
+  fireEvent.click(sidebar.getByRole('button', { name: /ml/ }))
+  expect(await screen.findByRole('heading', { name: 'ml' })).toBeTruthy()
+  expect(screen.getByText('강의나 시험자료를 고르세요')).toBeTruthy()
+  expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/courses/ml/lectures'))
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/courses/ml/lectures/2026-12-21-1/note')
+})
+
+test('wide screen opens the course created in the sidebar', async () => {
+  vi.stubGlobal('fetch', (url: string) =>
+    url === '/api/courses' ? Promise.resolve(new Response('', { status: 201 })) : fetchMock(url),
+  )
+  const sidebar = renderWide()
+  fireEvent.click(sidebar.getByRole('button', { name: '+ 새 과목 추가하기' }))
+  fireEvent.change(sidebar.getByLabelText('새 과목'), { target: { value: 'ml-2' } })
+  fireEvent.click(sidebar.getByRole('button', { name: '만들기' }))
+  expect(await screen.findByRole('heading', { name: 'ml-2' })).toBeTruthy()
+  expect(screen.getByText('강의나 시험자료를 고르세요')).toBeTruthy()
 })

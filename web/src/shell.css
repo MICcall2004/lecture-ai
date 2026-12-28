@@ -1,0 +1,29 @@
+.shell { display: flex; gap: 8px; height: 100dvh; max-width: none; padding: 8px; }
+.shell > * { min-width: 0; padding: 16px 12px; border-radius: 12px; background: var(--sur); overflow-y: auto; }
+.shell .back, .shell .courses { display: none; }
+.shell > .side { flex: 0 0 240px; display: flex; flex-direction: column; }
+.shell .side > * { flex: none; }
+.shell .side > h1 { margin: 0 8px 16px; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.shell .side-label { margin: 20px 8px 4px; font-size: 12px; font-weight: 500; color: var(--mut); }
+.shell .side-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-bottom: 2px; padding: 6px 8px; border-radius: 8px; color: var(--body); font-size: 14px; font-weight: 500; line-height: 1.35; text-align: left; }
+.shell .side-row[aria-current] { background: var(--tint); color: var(--ink); font-weight: 600; }
+.shell .side-name { min-width: 0; overflow-wrap: anywhere; }
+.shell .side-name small { font-size: 12px; font-weight: 400; }
+.shell .side .sq { width: 28px; height: 28px; border-radius: 7px; background: var(--soft); color: var(--mut); font-size: 13px; font-weight: 600; }
+.shell .side-row[aria-current] .sq { background: var(--acc); color: #fff; }
+.shell .side-foot { margin-top: auto; padding-top: 12px; }
+.shell .side .new-course { width: 100%; padding: 7px 8px; border-radius: 8px; color: var(--body); font-size: 13px; font-weight: 500; text-align: left; }
+.shell .side-foot label { font-size: 13px; color: var(--mut); }
+.shell .side-foot .input { margin: 6px 0 8px; padding: 9px 10px; border-radius: 8px; font-size: 14px; }
+.shell .side .course-error { margin: 0 0 8px; padding: 8px 10px; font-size: 13px; }
+.shell .side .cta, .shell .list .cta, .shell .list .upload label { min-height: 38px; border-radius: 9px; font-size: 14px; font-weight: 600; }
+.shell > .list { flex: 0 0 320px; }
+.shell .list .top { justify-content: flex-end; min-height: 0; }
+.shell .list h2 { margin: 4px 4px 2px; font-size: 17px; font-weight: 600; }
+.shell .list .card { margin: 0; padding: 0 4px; border-radius: 0; }
+.shell .list .chev, .shell .list .tag { display: none; }
+.shell > .doc { flex: 1; padding: 24px 32px; }
+.shell .doc > * { max-width: 760px; margin: 0 auto; }
+.shell .doc .card { border: 1px solid var(--line); border-radius: 10px; }
+.shell .doc .note { padding: 0; border-radius: 0; }
+.shell .doc > .pick { padding-top: 30vh; text-align: center; color: var(--mut); }
