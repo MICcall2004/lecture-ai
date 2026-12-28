@@ -1,11 +1,25 @@
 import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { parseExam } from './exam.ts'
+import { parseExam, splitSummary } from './exam.ts'
 import './reader.css'
 
 function Markdown({ text }: { text: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+}
+
+function SummaryCard({ number, title, body }: { number: string; title: string; body: string }) {
+  return (
+    <article className="card summary-card">
+      {title && (
+        <div className="summary-head">
+          {number && <span className="summary-num">{number}</span>}
+          <h3>{title}</h3>
+        </div>
+      )}
+      {body && <Markdown text={body} />}
+    </article>
+  )
 }
 
 function Question({ title, question, answer }: { title: string; question: string; answer: string }) {
@@ -43,17 +57,20 @@ function ExamBody({ markdown }: { markdown: string }) {
           </button>
         ))}
       </div>
-      <div className="card">
-        {tab === '요약' && <Markdown text={exam.summary} />}
-        {tab === '용어' &&
-          exam.terms.map((term, index) => (
-            <article key={index} className="term-card">
-              <h3>{term.word} <small>{term.english}</small></h3>
-              <Markdown text={term.desc} />
-            </article>
-          ))}
-        {tab === '문제' && exam.questions.map((item, index) => <Question key={index} {...item} />)}
-      </div>
+      {tab === '요약' &&
+        splitSummary(exam.summary).map((part, index) => <SummaryCard key={index} {...part} />)}
+      {tab !== '요약' && (
+        <div className="card">
+          {tab === '용어' &&
+            exam.terms.map((term, index) => (
+              <article key={index} className="term-card">
+                <h3>{term.word} <small>{term.english}</small></h3>
+                <Markdown text={term.desc} />
+              </article>
+            ))}
+          {tab === '문제' && exam.questions.map((item, index) => <Question key={index} {...item} />)}
+        </div>
+      )}
     </>
   )
 }
