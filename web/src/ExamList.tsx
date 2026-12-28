@@ -12,6 +12,17 @@ function parseExamName(name: string) {
   return { label: `${month}월 ${day}일 시험자료${suffix}`, month, day }
 }
 
+export function documentLabel(url: string): { tag: string; name: string } {
+  const exam = /\/exams\/([^/]+)$/.exec(url)
+  if (exam) return { tag: '시험자료', name: parseExamName(decodeURIComponent(exam[1])).label }
+  const note = /\/lectures\/([^/]+)\/note$/.exec(url)
+  if (!note) return { tag: '', name: '' }
+  const id = decodeURIComponent(note[1])
+  const date = /^(\d{4})-(\d{2})-(\d{2})(?:-\d+)?$/.exec(id)
+  const name = date ? `${date[1]}년 ${Number(date[2])}월 ${Number(date[3])}일` : id
+  return { tag: '강의노트', name }
+}
+
 function ExamIcon({ month, day, status }: { month: number | null; day: number | null; status: string }) {
   if (month !== null && day !== null) {
     const cls = status === 'failed' ? 'date bad' : status === 'done' ? 'date' : 'date run'

@@ -59,3 +59,21 @@ test('calls onBack when back button is clicked', () => {
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(onBack).toHaveBeenCalledTimes(1)
 })
+
+test('shows document tag and date above title inside note card', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(noteResponse('가상 메모리', '# 가상 메모리\n\n본문'))),
+  )
+  const { container } = render(
+    <NoteView url="/api/courses/os/lectures/2026-12-21-1/note" onBack={() => {}} />,
+  )
+
+  const heading = await screen.findByRole('heading', { name: '가상 메모리' })
+  const note = container.querySelector('.note')
+  const tag = screen.getByText('강의노트')
+  const name = screen.getByText('2026년 12월 21일')
+  expect(note?.contains(tag)).toBe(true)
+  expect(note?.contains(name)).toBe(true)
+  expect(tag.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

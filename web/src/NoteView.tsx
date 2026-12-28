@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { documentLabel } from './ExamList.tsx'
 import './note.css'
 
 type Note = { markdown: string }
@@ -8,6 +9,7 @@ type Note = { markdown: string }
 export default function NoteView({ url, onBack }: { url: string; onBack: () => void }) {
   const [status, setStatus] = useState('loading')
   const [markdown, setMarkdown] = useState('')
+  const label = documentLabel(url)
 
   useEffect(() => {
     let active = true
@@ -45,6 +47,12 @@ export default function NoteView({ url, onBack }: { url: string; onBack: () => v
       )}
       {status === 'ready' && (
         <article className="note">
+          {label.tag && (
+            <div className="doc-meta">
+              <span>{label.tag}</span>
+              <small>{label.name}</small>
+            </div>
+          )}
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{

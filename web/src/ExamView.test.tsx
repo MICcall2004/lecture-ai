@@ -152,3 +152,26 @@ test('요약 탭은 인용문과 주제를 카드별로 나누고 번호·제목
   expect(items[1].querySelector('h4')?.textContent).toBe('장점')
   expect(items[1].querySelector('ul li')?.textContent).toBe('구현이 단순하다')
 })
+
+test('뒤로와 탭 사이에 시험자료 태그와 이름을 보여주고 전체 글일 때도 보인다', async () => {
+  stubExam(examMarkdown)
+  const { container } = render(
+    <ExamView url="/api/courses/os/exams/exam-2026-12-27" onBack={() => {}} />,
+  )
+
+  const back = screen.getByRole('button', { name: '뒤로' })
+  const tab = await screen.findByRole('button', { name: '요약' })
+  const tag = screen.getByText('시험자료')
+  const name = screen.getByText('12월 27일 시험자료')
+  expect(container.querySelector('.card')?.contains(tag)).toBe(false)
+  expect(back.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(tag.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(name).toBeTruthy()
+
+  cleanup()
+  stubExam('# 자유 형식\n\n본문')
+  const plain = render(<ExamView url={examUrl} onBack={() => {}} />)
+  expect(await screen.findByRole('heading', { name: '자유 형식' })).toBeTruthy()
+  expect(plain.container.querySelector('.card')?.contains(screen.getByText('시험자료'))).toBe(false)
+  expect(screen.getByText('첫 시험자료')).toBeTruthy()
+})
