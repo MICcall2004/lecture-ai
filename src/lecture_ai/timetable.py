@@ -1,5 +1,6 @@
 """과목별 수업 시간표 모델과 파일 저장·조회."""
 
+from datetime import date
 import json
 from pathlib import Path
 import re
@@ -55,8 +56,20 @@ class Entry(BaseModel):
         return value
 
 
+class Term(BaseModel):
+    start: date
+    end: date
+
+    @model_validator(mode="after")
+    def check_date_order(self) -> "Term":
+        if self.end < self.start:
+            raise ValueError("종료일은 시작일보다 빠를 수 없습니다.")
+        return self
+
+
 class Timetable(BaseModel):
     courses: list[Entry]
+    term: Term | None = None
 
     @field_validator("courses")
     @classmethod
@@ -75,14 +88,14 @@ def load_timetable(data_dir: Path) -> dict:
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return {"courses": []}
+        return {"courses": [], "term": None}
     raw = json.loads(text)
-    return Timetable.model_validate(raw).model_dump()
+    return Timetable.model_validate(raw).model_dump(mode="json")
 
 
 def save_timetable(data_dir: Path, timetable: dict) -> None:
     """과목 폴더를 준비한 뒤 시간표를 timetable.json에 원자적으로 저장한다."""
-    data = Timetable.model_validate(timetable).model_dump()
+    data = Timetable.model_validate(timetable).model_dump(mode="json")
     root = Path(data_dir)
     root.mkdir(parents=True, exist_ok=True)
     for entry in data["courses"]:
