@@ -170,3 +170,97 @@ test('wide screen marks the open lecture or exam row with aria-current', async (
   expect(await screen.findByRole('button', { name: '문제 1' })).toBeTruthy()
   expect(examButton.getAttribute('aria-current')).toBe('true')
 })
+
+test('wide focus button toggles hide-side and hide-list on main and swaps label', () => {
+  renderWide()
+  const main = screen.getByRole('main')
+  const focusBtn = screen.getByRole('button', { name: '큰 화면' })
+  expect(main.classList.contains('hide-side')).toBe(false)
+  expect(main.classList.contains('hide-list')).toBe(false)
+
+  fireEvent.click(focusBtn)
+  expect(main.classList.contains('hide-side')).toBe(true)
+  expect(main.classList.contains('hide-list')).toBe(true)
+  const expandBtn = screen.getByRole('button', { name: '패널 펼치기' })
+  expect(expandBtn.getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.click(expandBtn)
+  expect(main.classList.contains('hide-side')).toBe(false)
+  expect(main.classList.contains('hide-list')).toBe(false)
+  expect(screen.getByRole('button', { name: '큰 화면' }).getAttribute('aria-pressed')).toBe('false')
+})
+
+test('wide side and list toggle buttons update only their own class and aria-pressed', async () => {
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  const main = screen.getByRole('main')
+  const sideBtn = screen.getByRole('button', { name: '과목 사이드바' })
+  const listBtn = screen.getByRole('button', { name: '강의 목록' })
+
+  expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
+  expect(listBtn.getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.click(sideBtn)
+  expect(main.classList.contains('hide-side')).toBe(true)
+  expect(main.classList.contains('hide-list')).toBe(false)
+  expect(sideBtn.getAttribute('aria-pressed')).toBe('false')
+  expect(listBtn.getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.click(listBtn)
+  expect(main.classList.contains('hide-side')).toBe(true)
+  expect(main.classList.contains('hide-list')).toBe(true)
+  expect(listBtn.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByRole('button', { name: '패널 펼치기' })).toBeTruthy()
+
+  fireEvent.click(sideBtn)
+  expect(main.classList.contains('hide-side')).toBe(false)
+  expect(main.classList.contains('hide-list')).toBe(true)
+  expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
+  expect(listBtn.getAttribute('aria-pressed')).toBe('false')
+})
+
+test('picking a course in the sidebar shows the list again when list is hidden', async () => {
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  const main = screen.getByRole('main')
+  const listBtn = screen.getByRole('button', { name: '강의 목록' })
+
+  fireEvent.click(listBtn)
+  expect(main.classList.contains('hide-list')).toBe(true)
+  expect(listBtn.getAttribute('aria-pressed')).toBe('false')
+
+  fireEvent.click(sidebar.getByRole('button', { name: /ml/ }))
+  expect(await screen.findByRole('heading', { name: 'ml' })).toBeTruthy()
+  expect(main.classList.contains('hide-list')).toBe(false)
+  expect(listBtn.getAttribute('aria-pressed')).toBe('true')
+})
+
+test('wide toolbar shows current location across home, lecture, and exam', async () => {
+  const sidebar = renderWide()
+  const crumb = () => document.querySelector('.crumb')?.textContent
+  expect(crumb()).toBe('달력 홈')
+  expect((screen.getByRole('button', { name: '강의 목록' }) as HTMLButtonElement).disabled).toBe(true)
+
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  expect(crumb()).toBe('영어 회화')
+
+  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
+  expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(crumb()).toContain('영어 회화')
+  expect(crumb()).toContain('강의노트')
+
+  fireEvent.click(screen.getByRole('button', { name: '시험 1' }))
+  fireEvent.click(await screen.findByRole('button', { name: '12월 28일 시험자료' }))
+  expect(await screen.findByRole('button', { name: '문제 1' })).toBeTruthy()
+  expect(crumb()).toContain('영어 회화')
+  expect(crumb()).toContain('12월 28일 시험자료')
+})
+
+test('narrow screen omits the toolbar', async () => {
+  render(<App />)
+  await screen.findByRole('button', { name: /영어 회화/ })
+  expect(document.querySelector('.main-bar')).toBeNull()
+  expect(screen.queryByRole('button', { name: '과목 사이드바' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '강의 목록' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '큰 화면' })).toBeNull()
+})
