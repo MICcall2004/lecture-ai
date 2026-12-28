@@ -76,3 +76,27 @@ test('closes when the outside is pressed but not the inside', () => {
   fireEvent.click(screen.getByRole('button', { name: '닫기' }))
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+test('shows timetable label and icon while uploading to folder name URL', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 201 }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onUploaded = vi.fn()
+  const entries = [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }]
+  render(
+    <UploadSheet
+      date="2026-12-05"
+      courses={['ml', 'os']}
+      entries={entries}
+      onClose={() => {}}
+      onUploaded={onUploaded}
+    />,
+  )
+
+  const input = screen.getByLabelText('운영체제')
+  expect(input.closest('li')?.querySelector('.sq')?.textContent).toBe('운')
+  const file = new File(['audio'], 'lecture.m4a')
+  fireEvent.change(input, { target: { files: [file] } })
+
+  await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/courses/os/lectures')
+})

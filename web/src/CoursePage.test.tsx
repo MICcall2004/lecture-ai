@@ -187,3 +187,12 @@ test('passes openPath to mark the open lecture or exam row', async () => {
   )
   expect(screen.getByRole('button', { name: '12월 28일 시험자료' }).hasAttribute('aria-current')).toBe(false)
 })
+
+test('shows label as heading while keeping folder name in API requests', async () => {
+  const fetchMock = stubFetch(vi.fn(), () => jsonResponse(summaries))
+  render(<CoursePage course="ml" label="기계학습" tab="lectures" onTab={() => {}} onBack={() => {}} onOpen={() => {}} />)
+
+  expect(screen.getByRole('heading', { name: '기계학습' })).toBeTruthy()
+  expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledWith('/api/courses/ml/lectures')
+})

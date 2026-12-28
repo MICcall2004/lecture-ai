@@ -264,3 +264,98 @@ test('narrow screen omits the toolbar', async () => {
   expect(screen.queryByRole('button', { name: '강의 목록' })).toBeNull()
   expect(screen.queryByRole('button', { name: '큰 화면' })).toBeNull()
 })
+
+test('sidebar, course heading, and toolbar crumb show the same Korean title', async () => {
+  const timetable = {
+    courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const customFetch = vi.fn((url: string) => {
+    if (url === '/api/timetable') return Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    if (url === '/api/courses/ml/lectures') return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  const sidebar = renderWide()
+  const sideBtn = await sidebar.findByRole('button', { name: /기계학습/ })
+  expect(sideBtn.querySelector('.sq')?.textContent).toBe('기')
+
+  fireEvent.click(sideBtn)
+  expect(await screen.findByRole('heading', { name: '기계학습' })).toBeTruthy()
+  expect(document.querySelector('.crumb')?.textContent).toBe('기계학습')
+  await waitFor(() => expect(customFetch).toHaveBeenCalledWith('/api/courses/ml/lectures'))
+})
+
+test('home course list and upload sheet show Korean title and upload to folder name URL', async () => {
+  const timetable = {
+    courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/timetable') return Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    if (url === '/api/courses/ml/lectures' && init?.method === 'POST') {
+      return Promise.resolve(new Response('', { status: 201 }))
+    }
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  render(<App />)
+  const courseBtn = await screen.findByRole('button', { name: /기계학습/ })
+  expect(courseBtn.querySelector('.sq')?.textContent).toBe('기')
+
+  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  const input = screen.getByLabelText('기계학습')
+  expect(input.closest('li')?.querySelector('.sq')?.textContent).toBe('기')
+
+  const file = new File(['audio'], 'lecture.m4a')
+  fireEvent.change(input, { target: { files: [file] } })
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(customFetch).toHaveBeenCalledWith('/api/courses/ml/lectures', expect.objectContaining({ method: 'POST' }))
+})
+
+test('saving timetable from home updates displayed course names without reload', async () => {
+  let timetable = {
+    courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/timetable' && init?.method === 'PUT') {
+      timetable = JSON.parse(String(init.body))
+      return Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    }
+    if (url === '/api/timetable') return Promise.resolve(new Response(JSON.stringify(timetable), { status: 200 }))
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  const sidebar = renderWide()
+  expect(await sidebar.findByRole('button', { name: /기계학습/ })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /기계학습/ }).length).toBe(2)
+
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
+  const titleInput = await screen.findByDisplayValue('기계학습')
+  fireEvent.change(titleInput, { target: { value: '머신러닝' } })
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(await sidebar.findByRole('button', { name: /머신러닝/ })).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /머신러닝/ }).length).toBe(2)
+  expect(sidebar.getByRole('button', { name: /머신러닝/ }).querySelector('.sq')?.textContent).toBe('머')
+})
+
+test('falls back to folder names when loading timetable fails', async () => {
+  const customFetch = vi.fn((url: string) => {
+    if (url === '/api/timetable') return Promise.reject(new Error('network'))
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  const sidebar = renderWide()
+  const sideBtn = await sidebar.findByRole('button', { name: /ml/ })
+  expect(sideBtn.querySelector('.sq')?.textContent).toBe('M')
+
+  fireEvent.click(sideBtn)
+  expect(await screen.findByRole('heading', { name: 'ml' })).toBeTruthy()
+  expect(document.querySelector('.crumb')?.textContent).toBe('ml')
+})

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
+import { courseLabel, type Entry } from './timetable.ts'
 import TimetableEditor from './TimetableEditor.tsx'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
@@ -29,9 +30,11 @@ function courseTag(lectures: Lecture[]) {
   return lectures.some((lecture) => lecture.status === 'failed') ? <span className="tag r">실패</span> : null
 }
 
-export default function Home({ onOpenCourse, onOpenLecture }: {
+export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSaved }: {
   onOpenCourse: (course: string) => void
   onOpenLecture: (course: string, lectureId: string) => void
+  entries?: Entry[]
+  onSaved?: () => void
 }) {
   const initialSummary: CourseSummary[] = []
   const [summary, setSummary] = useState(initialSummary)
@@ -87,13 +90,14 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
           {dayLectures.length === 0 ? <p className="empty">이 날은 강의가 없어요</p> : (
             <ul className="rows">
               {dayLectures.map(({ course, color, lecture }) => {
+                const label = courseLabel(course, entries)
                 const done = lecture.status === 'done'
                 const title = done && lecture.title ? lecture.title : `${selMonth}월 ${selDay}일 강의`
                 const status = statusText(lecture.status)
                 const body = (
                   <>
-                    <span className={`sq c${color}`} aria-hidden="true">{course[0].toUpperCase()}</span>
-                    <div><b>{title}</b><small>{status ? `${course} · ${status}` : course}</small></div>
+                    <span className={`sq c${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                    <div><b>{title}</b><small>{status ? `${label} · ${status}` : label}</small></div>
                     {done && <span className="chev" aria-hidden="true">›</span>}
                   </>
                 )
@@ -112,25 +116,28 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
           <ul className="rows">
-            {summary.map((course, index) => (
-              <li key={course.name}>
-                <button type="button" className="row" onClick={() => onOpenCourse(course.name)}>
-                  <span className={`sq c${index % 3}`} aria-hidden="true">{course.name[0].toUpperCase()}</span>
-                  <div><b>{course.name}</b><small>{courseMeta(course)}</small></div>
-                  {courseTag(course.lectures)}
-                  <span className="chev" aria-hidden="true">›</span>
-                </button>
-              </li>
-            ))}
+            {summary.map((course, index) => {
+              const label = courseLabel(course.name, entries)
+              return (
+                <li key={course.name}>
+                  <button type="button" className="row" onClick={() => onOpenCourse(course.name)}>
+                    <span className={`sq c${index % 3}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                    <div><b>{label}</b><small>{courseMeta(course)}</small></div>
+                    {courseTag(course.lectures)}
+                    <span className="chev" aria-hidden="true">›</span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
       {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {sheetOpen && selected && (
-        <UploadSheet date={selected} courses={summary.map((course) => course.name)} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
+        <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
       )}
       {timetableOpen && (
-        <TimetableEditor courses={summary.map((course) => course.name)} onClose={() => setTimetableOpen(false)} onSaved={() => { setTimetableOpen(false); setReloadCount((count) => count + 1) }} />
+        <TimetableEditor courses={summary.map((course) => course.name)} onClose={() => setTimetableOpen(false)} onSaved={() => { setTimetableOpen(false); setReloadCount((count) => count + 1); onSaved?.() }} />
       )}
     </div>
   )
