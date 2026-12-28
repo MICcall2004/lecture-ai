@@ -27,7 +27,7 @@ function Question({ title, question, answer }: { title: string; question: string
 function ExamBody({ markdown }: { markdown: string }) {
   const [tab, setTab] = useState('요약')
   const exam = parseExam(markdown)
-  if (!exam) return <Markdown text={markdown} />
+  if (!exam) return <div className="card"><Markdown text={markdown} /></div>
 
   const tabs = [
     { name: '요약', label: '요약' },
@@ -43,15 +43,17 @@ function ExamBody({ markdown }: { markdown: string }) {
           </button>
         ))}
       </div>
-      {tab === '요약' && <Markdown text={exam.summary} />}
-      {tab === '용어' &&
-        exam.terms.map((term, index) => (
-          <article key={index} className="term-card">
-            <h3>{term.word} <small>{term.english}</small></h3>
-            <Markdown text={term.desc} />
-          </article>
-        ))}
-      {tab === '문제' && exam.questions.map((item, index) => <Question key={index} {...item} />)}
+      <div className="card">
+        {tab === '요약' && <Markdown text={exam.summary} />}
+        {tab === '용어' &&
+          exam.terms.map((term, index) => (
+            <article key={index} className="term-card">
+              <h3>{term.word} <small>{term.english}</small></h3>
+              <Markdown text={term.desc} />
+            </article>
+          ))}
+        {tab === '문제' && exam.questions.map((item, index) => <Question key={index} {...item} />)}
+      </div>
     </>
   )
 }

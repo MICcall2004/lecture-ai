@@ -75,3 +75,30 @@ test('불러오기 실패를 알리고 뒤로 버튼을 연결한다', async () 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(onBack).toHaveBeenCalledTimes(1)
 })
+
+test('탭 아래 내용은 카드 안에, 뒤로와 탭은 카드 밖에 그린다', async () => {
+  stubExam(examMarkdown)
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const summary = await screen.findByText('주소를 나눈다.')
+  const card = container.querySelector('.card')
+  expect(card?.contains(summary)).toBe(true)
+  expect(card?.contains(screen.getByRole('button', { name: '뒤로' }))).toBe(false)
+  expect(card?.contains(screen.getByRole('button', { name: '요약' }))).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: '용어 1' }))
+  expect(card?.contains(screen.getByText('고정 크기 블록'))).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: '문제 2' }))
+  expect(card?.contains(screen.getByText('단편화란?'))).toBe(true)
+})
+
+test('형식이 다른 전체 글도 카드 안에, 뒤로는 카드 밖에 그린다', async () => {
+  stubExam('# 자유 형식\n\n본문')
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const body = await screen.findByText('본문')
+  const card = container.querySelector('.card')
+  expect(card?.contains(body)).toBe(true)
+  expect(card?.contains(screen.getByRole('button', { name: '뒤로' }))).toBe(false)
+})

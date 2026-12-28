@@ -9,3 +9,7 @@
 .exam-view table { display: block; overflow-x: auto; border-collapse: collapse; }
 .exam-view th, .exam-view td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; }
 .exam-view pre { overflow-x: auto; padding: 18px; border-radius: 18px; background: var(--soft); }
+.exam-view blockquote { margin: 20px 0; padding: 16px 18px; border-radius: 18px; background: var(--tint); }
+.exam-view blockquote p { margin: 0 0 4px; font-size: 15.5px; white-space: pre-line; }
+.exam-view blockquote strong { color: var(--acct); }
+.exam-view blockquote > :last-child { margin-bottom: 0; }
