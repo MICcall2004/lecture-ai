@@ -1,5 +1,6 @@
 """notes/llm.py 테스트."""
 
+import base64
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -75,3 +76,74 @@ def test_generate_builds_contents_with_pdf_parts_before_prompt(
         ("part", b"%PDF-2", "application/pdf"),
         "프롬프트",
     ]
+
+
+def _patch_genai_image(
+    monkeypatch: pytest.MonkeyPatch,
+    interaction: SimpleNamespace,
+    captured: dict[str, object] | None = None,
+) -> None:
+    def create(
+        *,
+        model: str,
+        input: str,
+        response_format: dict[str, str],
+        timeout: int,
+    ) -> SimpleNamespace:
+        if captured is not None:
+            captured["model"] = model
+            captured["input"] = input
+            captured["response_format"] = response_format
+            captured["timeout"] = timeout
+        return interaction
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.interactions = SimpleNamespace(create=create)
+
+    fake_genai = SimpleNamespace(Client=FakeClient)
+    monkeypatch.setitem(sys.modules, "google", SimpleNamespace(genai=fake_genai))
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+
+
+def test_generate_image_decodes_base64_and_passes_request_options(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    encoded = base64.b64encode(b"fake-jpeg").decode("ascii")
+    captured: dict[str, object] = {}
+    _patch_genai_image(
+        monkeypatch,
+        SimpleNamespace(output_image=SimpleNamespace(data=encoded)),
+        captured=captured,
+    )
+
+    result = llm.generate_image("draw diagram")
+
+    assert result == b"fake-jpeg"
+    assert captured["model"] == llm.IMAGE_MODEL
+    assert captured["input"] == "draw diagram"
+    assert captured["timeout"] == 120
+    assert captured["response_format"] == {
+        "type": "image",
+        "mime_type": "image/jpeg",
+        "aspect_ratio": "4:3",
+        "image_size": "1K",
+    }
+
+
+@pytest.mark.parametrize(
+    "interaction",
+    [
+        SimpleNamespace(),
+        SimpleNamespace(output_image=None),
+        SimpleNamespace(output_image=SimpleNamespace(data=None)),
+        SimpleNamespace(output_image=SimpleNamespace(data="")),
+    ],
+)
+def test_generate_image_raises_when_output_image_is_missing(
+    monkeypatch: pytest.MonkeyPatch, interaction: SimpleNamespace
+) -> None:
+    _patch_genai_image(monkeypatch, interaction)
+
+    with pytest.raises(RuntimeError):
+        llm.generate_image("draw diagram")
