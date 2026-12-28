@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseExam } from './exam.ts'
+import { parseExam, splitSummary } from './exam.ts'
 
 const summary = '## 핵심 개념 요약\n\n### 페이징\n주소를 나눈다.\n\n---\n\n'
 const terms =
@@ -33,4 +33,89 @@ test('섹션이나 문제가 없으면 null이다', () => {
   expect(parseExam(summary + question)).toBeNull()
   expect(parseExam(summary + terms)).toBeNull()
   expect(parseExam(examWith('문제가 없다'))).toBeNull()
+})
+
+test('인용문과 주제 2개를 3조각으로 나누고 번호와 제목을 분리한다', () => {
+  const text = `> **핵심 포인트**
+> TLB를 이해한다.
+
+### 1. 가상 메모리
+주소 변환
+
+### 페이지 교체
+시계 알고리즘`
+  expect(splitSummary(text)).toEqual([
+    { number: '', title: '', body: '> **핵심 포인트**\n> TLB를 이해한다.' },
+    { number: '1', title: '가상 메모리', body: '주소 변환' },
+    { number: '', title: '페이지 교체', body: '시계 알고리즘' },
+  ])
+})
+
+test('소제목이 없는 요약은 1조각이다', () => {
+  expect(splitSummary('주소를 나눈다.')).toEqual([{ number: '', title: '', body: '주소를 나눈다.' }])
+})
+
+test('최상위 라벨 목록을 소제목과 다음 줄 설명으로 바꾼다', () => {
+  const text = `### 1. 가상 메모리
+- **구조**: 페이지로 나눈다.
+- **구조:** 프레임으로 나눈다.
+* **매핑**: 페이지 테이블을 쓴다.
+* **TLB:** 소형 캐시다.`
+  expect(splitSummary(text)).toEqual([
+    {
+      number: '1',
+      title: '가상 메모리',
+      body: '- #### 구조\n  페이지로 나눈다.\n- #### 구조\n  프레임으로 나눈다.\n- #### 매핑\n  페이지 테이블을 쓴다.\n- #### TLB\n  소형 캐시다.',
+    },
+  ])
+})
+
+test('조각 끝의 구분선은 지우고 빈 조각은 버린다', () => {
+  const text = `---
+
+### 1. 첫째
+내용 1
+
+---
+
+### 2. 둘째
+내용 2
+
+---`
+  expect(splitSummary(text)).toEqual([
+    { number: '1', title: '첫째', body: '내용 1' },
+    { number: '2', title: '둘째', body: '내용 2' },
+  ])
+})
+
+test('하위 목록, 콜론 없는 굵은 글씨, 문장 중간의 굵은 글씨는 그대로 둔다', () => {
+  const text = `### 1. 예외
+- **구조**: 바깥 설명
+  - **하위**: 들여쓴 목록
+- **중요** 뒤에 콜론 없는 줄
+문장 중간의 **굵은**: 글씨`
+  expect(splitSummary(text)).toEqual([
+    {
+      number: '1',
+      title: '예외',
+      body: '- #### 구조\n  바깥 설명\n  - **하위**: 들여쓴 목록\n- **중요** 뒤에 콜론 없는 줄\n문장 중간의 **굵은**: 글씨',
+    },
+  ])
+})
+
+test('설명 없이 콜론으로 끝나고 하위 목록이 이어지는 줄도 라벨로 바꾼다', () => {
+  const text = `### 1. 특징
+- **장점**:
+  - 빠르다
+- **단점:**
+  - 복잡하다
+* **주의**:
+  - 메모리`
+  expect(splitSummary(text)).toEqual([
+    {
+      number: '1',
+      title: '특징',
+      body: '- #### 장점\n  - 빠르다\n- #### 단점\n  - 복잡하다\n- #### 주의\n  - 메모리',
+    },
+  ])
 })

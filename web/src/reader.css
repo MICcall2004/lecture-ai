@@ -13,3 +13,14 @@
 .exam-view blockquote p { margin: 0 0 4px; font-size: 15.5px; white-space: pre-line; }
 .exam-view blockquote strong { color: var(--acct); }
 .exam-view blockquote > :last-child { margin-bottom: 0; }
+.exam-view .summary-card { padding: 16px 20px; }
+.exam-view .summary-head { display: flex; gap: 10px; align-items: center; margin: 4px 0 2px; }
+.exam-view .summary-num { flex: none; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 9px; background: var(--acc); color: #fff; font-size: 15px; font-weight: 700; line-height: 28px; text-align: center; }
+.exam-view .summary-head h3 { margin: 0; font-size: 17px; color: var(--ink); }
+.exam-view .summary-card blockquote { margin: 4px 0; }
+.exam-view .summary-card > ul { list-style: none; margin: 0; padding: 0; }
+.exam-view .summary-card > ul > li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.exam-view .summary-card > ul > li:last-child { border-bottom: 0; }
+.exam-view .summary-card > ul ul { list-style: disc; }
+.exam-view .summary-card h4 { margin: 0 0 2px; font-size: 15px; color: var(--acct); }
+.exam-view .summary-card > ul > li > p { margin: 0; }

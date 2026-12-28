@@ -43,3 +43,33 @@ export function parseExam(markdown: string): Exam | null {
   const rows = termTable.split('\n').filter((line) => line.trim().startsWith('|'))
   return { summary, terms: rows.slice(2).map(parseTerm), questions }
 }
+
+function formatSummaryBody(body: string) {
+  return body.replace(
+    /^[-*] \*\*([^*\n]+?)(?::\*\*|\*\*:)(?:[ \t]*(\S.*))?[ \t]*$/gm,
+    (_, label, desc) => (desc ? `- #### ${label}\n  ${desc}` : `- #### ${label}`),
+  )
+}
+
+function parseSummaryPart(block: string) {
+  const cleaned = trimBlock(block)
+  if (!cleaned) return null
+  if (!cleaned.startsWith('### ')) {
+    return { number: '', title: '', body: formatSummaryBody(cleaned) }
+  }
+  const [heading, ...rest] = cleaned.split('\n')
+  const rawTitle = heading.slice(4).trim()
+  const numbered = rawTitle.match(/^(\d+)\.\s+(.+)$/)
+  return {
+    number: numbered ? numbered[1] : '',
+    title: numbered ? numbered[2] : rawTitle,
+    body: formatSummaryBody(rest.join('\n').trim()),
+  }
+}
+
+export function splitSummary(summary: string): { number: string; title: string; body: string }[] {
+  return summary
+    .split(/(?=^### )/m)
+    .map(parseSummaryPart)
+    .filter((part) => part !== null)
+}

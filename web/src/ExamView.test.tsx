@@ -87,10 +87,10 @@ test('탭 아래 내용은 카드 안에, 뒤로와 탭은 카드 밖에 그린�
   expect(card?.contains(screen.getByRole('button', { name: '요약' }))).toBe(false)
 
   fireEvent.click(screen.getByRole('button', { name: '용어 1' }))
-  expect(card?.contains(screen.getByText('고정 크기 블록'))).toBe(true)
+  expect(container.querySelector('.card')?.contains(screen.getByText('고정 크기 블록'))).toBe(true)
 
   fireEvent.click(screen.getByRole('button', { name: '문제 2' }))
-  expect(card?.contains(screen.getByText('단편화란?'))).toBe(true)
+  expect(container.querySelector('.card')?.contains(screen.getByText('단편화란?'))).toBe(true)
 })
 
 test('형식이 다른 전체 글도 카드 안에, 뒤로는 카드 밖에 그린다', async () => {
@@ -101,4 +101,54 @@ test('형식이 다른 전체 글도 카드 안에, 뒤로는 카드 밖에 그�
   const card = container.querySelector('.card')
   expect(card?.contains(body)).toBe(true)
   expect(card?.contains(screen.getByRole('button', { name: '뒤로' }))).toBe(false)
+})
+
+test('요약 탭은 인용문과 주제를 카드별로 나누고 번호·제목·라벨을 배치한다', async () => {
+  stubExam(`## 핵심 개념 요약
+> **시험 핵심 포인트**
+> TLB를 설명할 수 있어야 한다.
+
+### 1. 가상 메모리
+- **구조**: 페이지로 나눈다.
+  - **하위**: 세부 설명
+- **매핑:** 프레임에 연결한다.
+
+---
+
+### 페이지 교체
+- **시계**: LRU를 근사한다.
+- **장점**:
+  - 구현이 단순하다
+
+## 용어 정리표
+| 용어 | 영어 원문 | 설명 |
+| --- | --- | --- |
+| 페이지 | page | 고정 크기 블록 |
+
+## 예상 문제와 답
+### 문제 1
+이유는?`)
+
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+  expect(await screen.findByRole('heading', { level: 3, name: '가상 메모리' })).toBeTruthy()
+
+  const cards = container.querySelectorAll('.card')
+  expect(cards).toHaveLength(3)
+
+  expect(cards[0].querySelector('.summary-head')).toBeNull()
+  expect(cards[0].textContent).toContain('시험 핵심 포인트')
+
+  expect(cards[1].querySelector('.summary-num')?.textContent).toBe('1')
+  expect(cards[1].querySelector('h3')?.textContent).toBe('가상 메모리')
+  const labels = Array.from(cards[1].querySelectorAll('h4')).map((el) => el.textContent)
+  expect(labels).toEqual(['구조', '매핑'])
+  expect(cards[1].querySelector('ul ul li')?.textContent).toContain('하위')
+
+  expect(cards[2].querySelector('.summary-num')).toBeNull()
+  expect(cards[2].querySelector('h3')?.textContent).toBe('페이지 교체')
+  const items = cards[2].querySelectorAll(':scope > ul > li')
+  expect(items).toHaveLength(2)
+  expect(items[0].querySelector('h4')?.textContent).toBe('시계')
+  expect(items[1].querySelector('h4')?.textContent).toBe('장점')
+  expect(items[1].querySelector('ul li')?.textContent).toBe('구현이 단순하다')
 })
