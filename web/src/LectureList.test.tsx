@@ -45,15 +45,23 @@ test('shows text for each status and retry only for failed', async () => {
   render(<LectureList course="ml" onOpen={() => {}} />)
   expect(screen.getByText('불러오는 중…')).toBeTruthy()
 
-  expect((await screen.findAllByRole('listitem')).map((item) => item.textContent)).toEqual([
-    '2112월처리 중2026-12-21-1대기 중',
-    '2012월처리 중2026-12-20-1전사 중',
-    '1912월처리 중2026-12-19-1노트 생성 중',
-    '1812월경사 하강법노트 완료',
-    '112월처리 실패2026-12-01-1Gemini 응답 없음다시 시도',
-    'week 4노트 완료',
-    '처리 실패week 3Gemini 응답 없음다시 시도',
+  const items = await screen.findAllByRole('listitem')
+  expect(items.map((item) => item.textContent)).toEqual([
+    '12월2112월 21일 강의대기 중처리 중',
+    '12월2012월 20일 강의받아 적는 중처리 중',
+    '12월1912월 19일 강의노트 생성 중처리 중',
+    '12월18경사 하강법노트 완료완료',
+    '12월112월 1일 강의Gemini 응답 없음다시 시도',
+    'week 4노트 완료완료',
+    'week 3Gemini 응답 없음다시 시도',
   ])
+  expect(items.slice(0, 3).map((item) => item.querySelectorAll('.prog .on').length)).toEqual([
+    1, 2, 3,
+  ])
+  expect(items[0].querySelector('.date')?.className).toBe('date run')
+  expect(items[3].querySelector('.date')?.className).toBe('date')
+  expect(items[4].querySelector('.date')?.className).toBe('date bad')
+  expect(items[4].querySelector('button')?.className).toBe('mini')
   expect(screen.queryByText('불러오는 중…')).toBeNull()
 })
 
@@ -248,6 +256,6 @@ test('opens done lecture on title button click while failed and queued titles ar
 
   fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
   expect(onOpen).toHaveBeenCalledWith('2026-12-20-1')
-  expect(screen.queryByRole('button', { name: '처리 실패' })).toBeNull()
-  expect(screen.queryByRole('button', { name: '처리 중' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '12월 19일 강의' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '12월 18일 강의' })).toBeNull()
 })

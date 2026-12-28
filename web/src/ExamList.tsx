@@ -2,6 +2,28 @@ import { useEffect, useState } from 'react'
 
 type Exam = { name: string; status: string; error: string | null }
 
+function parseExamName(name: string) {
+  if (name === 'exam') return { label: '첫 시험자료', month: null, day: null }
+  const match = /^exam-(\d{4})-(\d{2})-(\d{2})(?:-(\d+))?$/.exec(name)
+  if (!match) return { label: name, month: null, day: null }
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const suffix = match[4] ? ` ${match[4]}` : ''
+  return { label: `${month}월 ${day}일 시험자료${suffix}`, month, day }
+}
+
+function ExamIcon({ month, day, status }: { month: number | null; day: number | null; status: string }) {
+  if (month !== null && day !== null) {
+    const cls = status === 'failed' ? 'date bad' : status === 'done' ? 'date' : 'date run'
+    return <span className={cls}><small>{month}월</small><b>{day}</b></span>
+  }
+  return (
+    <span className={status === 'failed' ? 'sq bad' : 'sq c0'} aria-hidden="true">
+      <svg className="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg>
+    </span>
+  )
+}
+
 export default function ExamList({
   course,
   onOpen,
@@ -41,7 +63,6 @@ export default function ExamList({
 
   return (
     <section>
-      <h3>시험자료</h3>
       {loadFailed && (
         <p className="course-error" role="alert">
           시험자료를 불러오지 못했어요
@@ -49,26 +70,31 @@ export default function ExamList({
       )}
       {loaded && exams.length === 0 && <p className="course-status">아직 시험자료가 없어요</p>}
       {exams.length > 0 && (
-        <ol className="lectures">
-          {exams.map((exam) => (
-            <li key={exam.name}>
-              <div />
-              <div>
-                {exam.status === 'done' ? (
-                  <button type="button" className="l-title" onClick={() => onOpen(exam.name)}>
-                    {exam.name}
-                  </button>
-                ) : (
-                  <div className="l-title">{exam.name}</div>
-                )}
-                {(exam.status === 'queued' || exam.status === 'writing_exam') && (
-                  <div className="l-status run">만드는 중</div>
-                )}
-                {exam.status === 'failed' && <div className="l-status err">{exam.error}</div>}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div className="card">
+          <ul className="rows">
+            {exams.map((exam) => {
+              const info = parseExamName(exam.name)
+              return (
+                <li key={exam.name}>
+                  <ExamIcon month={info.month} day={info.day} status={exam.status} />
+                  <div>
+                    {exam.status === 'done' ? (
+                      <button type="button" className="row-btn" onClick={() => onOpen(exam.name)}>{info.label}</button>
+                    ) : (
+                      <b>{info.label}</b>
+                    )}
+                    {exam.status === 'done' && <small>만들기 완료</small>}
+                    {(exam.status === 'queued' || exam.status === 'writing_exam') && <small className="run">만드는 중</small>}
+                    {exam.status === 'failed' && <small className="bad">{exam.error || '만들기에 실패했어요'}</small>}
+                  </div>
+                  {exam.status === 'done' && (
+                    <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </section>
   )
