@@ -17,7 +17,7 @@ def test_get_timetable_before_save_returns_empty(tmp_path: Path) -> None:
     response = client.get("/api/timetable")
 
     assert response.status_code == 200
-    assert response.json() == {"courses": []}
+    assert response.json() == {"courses": [], "term": None}
     assert not data_dir.exists()
 
 
@@ -36,12 +36,14 @@ def test_put_timetable_saves_returns_same_and_creates_course_dirs(tmp_path: Path
 
     put_res = client.put("/api/timetable", json=payload)
 
+    expected = {**payload, "term": None}
+
     assert put_res.status_code == 200
-    assert put_res.json() == payload
+    assert put_res.json() == expected
 
     get_res = client.get("/api/timetable")
     assert get_res.status_code == 200
-    assert get_res.json() == payload
+    assert get_res.json() == expected
 
     for subdir in ("audio", "transcripts", "notes", "materials"):
         assert (data_dir / "operating-systems" / subdir).is_dir()
@@ -159,7 +161,7 @@ def test_second_put_replaces_timetable_and_keeps_removed_course_dir(tmp_path: Pa
     assert client.put("/api/timetable", json=first_payload).status_code == 200
     assert client.put("/api/timetable", json=second_payload).status_code == 200
 
-    assert client.get("/api/timetable").json() == second_payload
+    assert client.get("/api/timetable").json() == {**second_payload, "term": None}
     for course in ("operating-systems", "algorithms", "databases"):
         for subdir in ("audio", "transcripts", "notes", "materials"):
             assert (data_dir / course / subdir).is_dir()
@@ -182,8 +184,8 @@ def test_put_timetable_allows_empty_courses(tmp_path: Path) -> None:
     cleared = client.put("/api/timetable", json={"courses": []})
 
     assert cleared.status_code == 200
-    assert cleared.json() == {"courses": []}
-    assert client.get("/api/timetable").json() == {"courses": []}
+    assert cleared.json() == {"courses": [], "term": None}
+    assert client.get("/api/timetable").json() == {"courses": [], "term": None}
     assert (data_dir / "os" / "audio").is_dir()
 
 
@@ -274,7 +276,7 @@ def test_save_timetable_cleans_temp_file_on_write_failure(
     with pytest.raises(OSError, match="disk full"):
         save_timetable(data_dir, {"courses": []})
 
-    assert load_timetable(data_dir) == initial
+    assert load_timetable(data_dir) == {**initial, "term": None}
     assert [p.name for p in data_dir.iterdir() if p.is_file()] == ["timetable.json"]
 
 
@@ -478,4 +480,118 @@ def test_extract_timetable_endpoint_returns_502_and_cleans_temp_on_failure(
 
     assert response.status_code == 502
     assert not captured["path"].exists()
+    assert not data_dir.exists()
+
+
+def test_load_timetable_without_term_key_returns_null_term(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    legacy = {
+        "courses": [
+            {
+                "course": "os",
+                "title": "운영체제",
+                "slots": [{"day": 0, "start": "09:00", "end": "10:15"}],
+            }
+        ]
+    }
+    (data_dir / "timetable.json").write_text(json.dumps(legacy, ensure_ascii=False), encoding="utf-8")
+    expected = {**legacy, "term": None}
+
+    assert load_timetable(data_dir) == expected
+
+    client = TestClient(create_app(data_dir=data_dir))
+    response = client.get("/api/timetable")
+
+    assert response.status_code == 200
+    assert response.json() == expected
+
+
+@pytest.mark.parametrize(
+    "term",
+    [
+        {"start": "2026-09-01", "end": "2026-12-20"},
+        {"start": "2026-09-01", "end": "2026-09-01"},
+    ],
+)
+def test_put_timetable_with_term_persists_and_returns_same(
+    tmp_path: Path, term: dict[str, str]
+) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+    payload = {
+        "courses": [
+            {
+                "course": "operating-systems",
+                "title": "운영체제",
+                "slots": [{"day": 0, "start": "09:00", "end": "10:15"}],
+            }
+        ],
+        "term": term,
+    }
+
+    put_res = client.put("/api/timetable", json=payload)
+
+    assert put_res.status_code == 200
+    assert put_res.json() == payload
+
+    get_res = client.get("/api/timetable")
+    assert get_res.status_code == 200
+    assert get_res.json() == payload
+    assert json.loads((data_dir / "timetable.json").read_text(encoding="utf-8")) == payload
+
+
+def test_put_timetable_rejects_end_before_start_without_creating_or_modifying_file(
+    tmp_path: Path,
+) -> None:
+    empty_dir = tmp_path / "empty-data"
+    empty_client = TestClient(create_app(data_dir=empty_dir))
+    invalid_payload = {
+        "courses": [],
+        "term": {"start": "2026-12-20", "end": "2026-09-01"},
+    }
+
+    first_res = empty_client.put("/api/timetable", json=invalid_payload)
+
+    assert first_res.status_code == 422
+    assert not empty_dir.exists()
+
+    existing_dir = tmp_path / "existing-data"
+    existing_client = TestClient(create_app(data_dir=existing_dir))
+    valid_payload = {
+        "courses": [
+            {
+                "course": "os",
+                "title": "운영체제",
+                "slots": [{"day": 0, "start": "09:00", "end": "10:15"}],
+            }
+        ],
+        "term": {"start": "2026-09-01", "end": "2026-12-20"},
+    }
+    assert existing_client.put("/api/timetable", json=valid_payload).status_code == 200
+    before_text = (existing_dir / "timetable.json").read_text(encoding="utf-8")
+
+    second_res = existing_client.put("/api/timetable", json=invalid_payload)
+
+    assert second_res.status_code == 422
+    assert (existing_dir / "timetable.json").read_text(encoding="utf-8") == before_text
+    assert existing_client.get("/api/timetable").json() == valid_payload
+
+
+@pytest.mark.parametrize(
+    "term",
+    [
+        {"start": "2026-09-01"},
+        {"end": "2026-12-20"},
+        {"start": "2026-09-01", "end": None},
+        {"start": None, "end": "2026-12-20"},
+    ],
+)
+def test_put_timetable_rejects_partial_term(tmp_path: Path, term: dict) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    response = client.put("/api/timetable", json={"courses": [], "term": term})
+
+    assert response.status_code == 422
     assert not data_dir.exists()
