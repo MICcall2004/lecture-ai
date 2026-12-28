@@ -10,10 +10,14 @@ def generate(prompt: str, documents: list[Path]) -> str:
     from google import genai
 
     client = genai.Client()
-    contents = [
-        genai.types.Part.from_bytes(data=doc.read_bytes(), mime_type="application/pdf")
-        for doc in documents
-    ]
+    contents: list[object] = []
+    for doc in documents:
+        contents.append(f"다음 강의자료 PDF 파일명: {doc.name}")
+        contents.append(
+            genai.types.Part.from_bytes(
+                data=doc.read_bytes(), mime_type="application/pdf"
+            )
+        )
     contents.append(prompt)
     response = client.models.generate_content(model=MODEL, contents=contents)
     if not response.text:

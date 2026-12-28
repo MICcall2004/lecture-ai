@@ -8,11 +8,19 @@ import pytest
 from lecture_ai.notes import generate, llm
 
 
-def _write_transcript(data_dir: Path, course: str, name: str, text: str) -> None:
+def _write_transcript(
+    data_dir: Path,
+    course: str,
+    name: str,
+    text: str,
+    segments: list[dict] | None = None,
+) -> None:
     transcripts_dir = data_dir / course / "transcripts"
     transcripts_dir.mkdir(parents=True, exist_ok=True)
+    if segments is None:
+        segments = [{"start": 0, "text": text}]
     (transcripts_dir / f"{name}.json").write_text(
-        json.dumps({"text": text, "segments": []}),
+        json.dumps({"text": text, "segments": segments}),
         encoding="utf-8",
     )
 
@@ -37,7 +45,13 @@ def test_make_notes_builds_prompt_with_template_and_transcript(
 ):
     data_dir = tmp_path / "data"
     transcript_text = "Today we discuss cognitive debt."
-    _write_transcript(data_dir, "eng", "test", transcript_text)
+    _write_transcript(
+        data_dir,
+        "eng",
+        "test",
+        transcript_text,
+        segments=[{"start": 75, "text": transcript_text}],
+    )
     captured: dict[str, object] = {}
 
     def fake_generate(prompt: str, documents: list[Path]) -> str:
@@ -51,7 +65,7 @@ def test_make_notes_builds_prompt_with_template_and_transcript(
     prompt = captured["prompt"]
     assert isinstance(prompt, str)
     assert generate.PROMPT_PATH.read_text(encoding="utf-8") in prompt
-    assert transcript_text in prompt
+    assert f"[01:15] {transcript_text}" in prompt
 
 
 def test_make_notes_passes_sorted_pdfs_or_empty_when_no_materials(
@@ -111,6 +125,18 @@ def test_make_notes_raises_when_output_exists(
 def test_prompt_keeps_first_line_title_rule():
     lines = generate.PROMPT_PATH.read_text(encoding="utf-8").splitlines()
     assert any("첫 줄" in line and "`# " in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("segments", "expected"),
+    [
+        ([{"start": 75, "text": "문장"}], "[01:15] 문장"),
+        ([{"start": 3723, "text": "문장"}], "[1:02:03] 문장"),
+        ([], ""),
+    ],
+)
+def test_format_transcript(segments: list[dict], expected: str):
+    assert generate.format_transcript(segments) == expected
 
 
 @pytest.mark.parametrize(

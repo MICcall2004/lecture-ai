@@ -69,7 +69,9 @@ def test_generate_builds_contents_with_pdf_parts_before_prompt(
 
     assert captured["model"] == llm.MODEL
     assert captured["contents"] == [
+        "다음 강의자료 PDF 파일명: a.pdf",
         ("part", b"%PDF-1", "application/pdf"),
+        "다음 강의자료 PDF 파일명: b.pdf",
         ("part", b"%PDF-2", "application/pdf"),
         "프롬프트",
     ]
