@@ -1,0 +1,133 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import CoursePage from './CoursePage.tsx'
+
+const courseUrl = `/api/courses/${encodeURIComponent('영어')}`
+const summaries = [
+  { name: 'ml', lectures: [], materials: 9, exams: 9 },
+  { name: '영어', lectures: [{ id: '2026-12-01-1' }, { id: '2026-12-02-1' }], materials: 1, exams: 3 },
+]
+
+function jsonResponse(data: object, status = 200) {
+  return new Response(JSON.stringify(data), { status })
+}
+
+function stubFetch(postExam: () => Promise<Response>, getSummary: () => Response) {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return postExam()
+    if (url === '/api/summary') return Promise.resolve(getSummary())
+    return Promise.resolve(jsonResponse([]))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+function Page({ firstTab }: { firstTab: string }) {
+  const [tab, setTab] = useState(firstTab)
+  return <CoursePage course="영어" tab={tab} onTab={setTab} onBack={() => {}} onOpen={() => {}} />
+}
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+test('shows only the lecture tab first and switches to materials', async () => {
+  const fetchMock = stubFetch(vi.fn(), () => jsonResponse(summaries))
+  render(<Page firstTab="lectures" />)
+
+  expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
+  expect(screen.getByText('강의 2개 · PDF 1개 · 시험자료 3개')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '강의 2' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '시험 3' })).toBeTruthy()
+  expect(fetchMock).not.toHaveBeenCalledWith(`${courseUrl}/materials`)
+  expect(fetchMock).not.toHaveBeenCalledWith(`${courseUrl}/exams`)
+
+  fireEvent.click(screen.getByRole('button', { name: '자료 1' }))
+  expect(await screen.findByText('아직 강의자료가 없어요')).toBeTruthy()
+  expect(screen.queryByText('아직 강의가 없어요')).toBeNull()
+})
+
+test('reloads counts every 3 seconds and hides them on failure', async () => {
+  vi.useFakeTimers()
+  const getSummary = vi
+    .fn()
+    .mockReturnValueOnce(jsonResponse(summaries))
+    .mockReturnValueOnce(jsonResponse({}, 500))
+  stubFetch(vi.fn(), getSummary)
+  const { unmount } = render(<Page firstTab="lectures" />)
+
+  await act(() => vi.advanceTimersByTimeAsync(2999))
+  expect(screen.getByRole('button', { name: '강의 2' })).toBeTruthy()
+
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(screen.getByRole('button', { name: '강의' })).toBeTruthy()
+  expect(screen.queryByText(/PDF/)).toBeNull()
+
+  unmount()
+  await vi.advanceTimersByTimeAsync(9000)
+  expect(getSummary).toHaveBeenCalledTimes(2)
+})
+
+test('creates exam with one POST and opens the exam tab', async () => {
+  let resolvePost: (res: Response) => void = () => {}
+  const postExam = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        resolvePost = resolve
+      }),
+  )
+  const fetchMock = stubFetch(postExam, () => jsonResponse(summaries))
+  render(<Page firstTab="lectures" />)
+
+  const button = screen.getByRole('button', { name: '시험자료 만들기' })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  expect(button).toHaveProperty('disabled', true)
+  expect(screen.queryByRole('heading', { name: '시험자료' })).toBeNull()
+
+  await act(async () => resolvePost(jsonResponse({ name: 'exam' }, 202)))
+  expect(await screen.findByRole('heading', { name: '시험자료' })).toBeTruthy()
+  expect(postExam).toHaveBeenCalledTimes(1)
+  expect(fetchMock).toHaveBeenCalledWith(`${courseUrl}/exams`, { method: 'POST' })
+  const buttons = screen.getAllByRole('button', { name: '시험자료 만들기' })
+  expect(buttons.map((item) => item.className)).toEqual(['cta'])
+})
+
+test('reloads exams right away when created from the exam tab', async () => {
+  const fetchMock = stubFetch(
+    () => Promise.resolve(jsonResponse({ name: 'exam' }, 202)),
+    () => jsonResponse(summaries),
+  )
+  const countExamLoads = () =>
+    fetchMock.mock.calls.filter(([url, init]) => url === `${courseUrl}/exams` && !init).length
+  render(<Page firstTab="exams" />)
+  await screen.findByText('아직 시험자료가 없어요')
+  expect(countExamLoads()).toBe(1)
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: '시험자료 만들기' }))
+  })
+  expect(countExamLoads()).toBe(2)
+})
+
+test('stays on the tab and shows message when POST fails', async () => {
+  const postExam = vi
+    .fn()
+    .mockResolvedValueOnce(new Response('', { status: 400 }))
+    .mockResolvedValueOnce(new Response('', { status: 500 }))
+    .mockRejectedValueOnce(new Error('network'))
+  stubFetch(postExam, () => jsonResponse(summaries))
+  render(<Page firstTab="lectures" />)
+  const button = screen.getByRole('button', { name: '시험자료 만들기' })
+
+  fireEvent.click(button)
+  expect((await screen.findByRole('alert')).textContent).toBe('노트가 없어서 만들 수 없어요')
+  fireEvent.click(button)
+  expect((await screen.findByRole('alert')).textContent).toBe('만들지 못했어요')
+  fireEvent.click(button)
+  expect((await screen.findByRole('alert')).textContent).toBe('만들지 못했어요')
+  expect(screen.queryByRole('heading', { name: '시험자료' })).toBeNull()
+})

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import FileUpload from './FileUpload.tsx'
-import MaterialList from './MaterialList.tsx'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 
@@ -41,11 +40,9 @@ function LectureStatus({ lecture }: { lecture: Lecture }) {
 
 export default function LectureList({
   course,
-  onBack,
   onOpen,
 }: {
   course: string
-  onBack: () => void
   onOpen: (lectureId: string) => void
 }) {
   const initialLectures: Lecture[] = []
@@ -98,13 +95,9 @@ export default function LectureList({
 
   return (
     <section>
-      <button type="button" className="back" onClick={onBack}>
-        <span aria-hidden="true">‹</span> 뒤로
-      </button>
-      <h2 className="course-name">{course}</h2>
       <FileUpload
         id="lecture-upload"
-        label="녹음 올리기"
+        label="수업 녹음 올리기"
         accept=".m4a,.mp3,.wav,.aac,.webm"
         url={lecturesUrl}
         errorMessage={uploadErrorMessage}
@@ -161,7 +154,6 @@ export default function LectureList({
           })}
         </ol>
       )}
-      <MaterialList course={course} />
     </section>
   )
 }
