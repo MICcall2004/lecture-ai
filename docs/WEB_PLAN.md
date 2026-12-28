@@ -10,9 +10,9 @@
 ## 기술
 - 프론트: React(Vite) + 가벼운 TypeScript(API 응답 모양과 props에만 타입, 제네릭과 고급 타입 금지), `lecture-ai/web/`
   - 이유: API가 바뀔 때 프론트가 조용히 깨지는 것을 실행 전에 잡는다. 다음 학기 스프링(자바) 대비로 타입 감각을 익힌다
-- 스타일: 직접 쓴 CSS + CSS 변수. "Paper & Ink" 라이트/다크 한 쌍(시안: `docs/design/paper-ink.html`, 브라우저로 열기). 제목·날짜 Noto Serif KR, 본문·버튼 Pretendard, 형광펜 노랑(다크는 호박색). 기기 다크 모드 설정을 따름
+- 스타일: 직접 쓴 CSS + CSS 변수. 토스풍 + 과목 홈 달력 라이트/다크 한 쌍(시안: `docs/design/toss-calendar.html`, 브라우저로 열기). 글꼴은 Pretendard만 사용. 기기 다크 모드 설정을 따름
   - 접근성: 보조 글자 4.5:1 이상, 폰 버튼 44px, 폰 본문 16.5px, 키보드 포커스 링, 올리는 중/빈 화면/오류 상태, 맥은 2단 화면
-  - 글꼴 파일은 앱 안에 넣는다(npm 의존성 2개 예상, web-scaffold 때 확인)
+  - 글꼴 파일은 앱 안에 넣는다(pretendard)
   - 이유: AI 티는 도구가 아니라 기본값(보라 그라데이션, shadcn 기본 모양)에서 나온다
 - 마크다운: react-markdown + remark-gfm(표)
   - 이유: 위험한 HTML을 기본으로 막고 React 부품으로 그린다. 주간 다운로드 약 6천만 회
@@ -20,7 +20,7 @@
 - 백엔드: FastAPI JSON API. 긴 작업은 서버 안 백그라운드 스레드 하나가 대기열을 차례로 처리(16GB 맥에서 STT 동시 실행 금지)
 - 상태 저장: SQLite 파일 하나, `jobs` 테이블만(과목, 종류, 대상, 상태, 오류, 시각). 녹음/녹취록/노트는 data/ 파일 그대로
 - 진행 갱신: 화면이 3초마다 강의 목록을 다시 받음(polling)
-- npm 패키지 목록(2026-12-21 확정, 이 밖은 리드 승인 후 추가): react, react-dom, pretendard, @fontsource/noto-serif-kr / 개발: vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom, vitest, jsdom, @testing-library/react / feat/web-note에서: react-markdown, remark-gfm
+- npm 패키지 목록(이 밖은 리드 승인 후 추가): react, react-dom, pretendard / 개발: vite, @vitejs/plugin-react, typescript, @types/react, @types/react-dom, vitest, jsdom, @testing-library/react / feat/web-note에서: react-markdown, remark-gfm
   - eslint는 넣지 않는다. 타입 검사는 build의 tsc, React 실수는 검수 워커가 본다
 
 ## 기능 (첫 버전)
@@ -36,9 +36,10 @@
 ## API
 | 메서드 | 경로 | 하는 일 |
 |---|---|---|
+| GET | /api/summary | 과목별 강의 목록·자료 수·시험자료 수 요약 |
 | GET/POST | /api/courses | 과목 목록 / 새 과목 |
 | GET | /api/courses/{과목}/lectures | 강의 목록(id, 날짜, 제목, 상태, 오류) |
-| POST | /api/courses/{과목}/lectures | 녹음 올리기 + 대기열 |
+| POST | /api/courses/{과목}/lectures | 녹음 올리기(선택 `lecture_date`) + 대기열 |
 | POST | /api/courses/{과목}/lectures/{id}/retry | 다시 시도 |
 | GET | /api/courses/{과목}/lectures/{id}/note | 노트 제목과 마크다운 |
 | GET/POST | /api/courses/{과목}/materials | PDF 목록 / 올리기 |
