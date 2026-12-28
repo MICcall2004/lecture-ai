@@ -1,0 +1,17 @@
+.tt-sheet .dim { cursor: default; }
+.tt-sheet section { display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow: hidden; }
+.tt-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tt-head h3 { margin: 0; }
+.tt-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.tt-msg { margin: 8px 0; text-align: center; font-size: 14px; color: var(--mut); }
+.tt-card { padding: 12px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+.tt-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--mut); }
+.tt-field .input { padding: 10px 12px; font-size: 15px; min-width: 0; }
+.tt-slot { display: grid; grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.tt-slot select, .tt-slot input { width: 100%; min-width: 0; padding: 8px 6px; border: 0; border-radius: 10px; background: var(--soft); color: var(--ink); font: inherit; font-size: 14px; }
+.tt-slot select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.tt-x { min-width: 32px; min-height: 36px; border-radius: 8px; background: var(--rt); color: var(--r); font-weight: 700; }
+.tt-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tt-add-slot { min-height: 38px; padding: 6px 12px; border-radius: 10px; background: var(--tint); color: var(--acct); font-size: 13.5px; font-weight: 700; }
+.tt-remove { min-height: 38px; padding: 6px 12px; border-radius: 10px; background: var(--rt); color: var(--r); font-size: 13.5px; font-weight: 700; }
+.tt-sheet .new-course, .tt-sheet .course-error { margin: 0; }
