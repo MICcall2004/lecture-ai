@@ -11,13 +11,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('shows fetched material filenames', async () => {
+test('shows fetched material filenames with row styling', async () => {
   const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(['week1.pdf', 'week2.pdf'])))
   vi.stubGlobal('fetch', fetchMock)
   render(<MaterialList course="영어" />)
 
   expect(await screen.findByText('week1.pdf')).toBeTruthy()
   expect(screen.getByText('week2.pdf')).toBeTruthy()
+  expect(screen.getAllByText('강의자료')).toHaveLength(2)
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(fetchMock).toHaveBeenCalledWith(`/api/courses/${encodeURIComponent('영어')}/materials`)
 })

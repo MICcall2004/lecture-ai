@@ -69,14 +69,14 @@ test('opens exam in ExamView, returns to exam tab, and reopens course at lecture
   render(<App />)
   fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
   fireEvent.click(await screen.findByRole('button', { name: '시험 1' }))
-  fireEvent.click(await screen.findByRole('button', { name: /exam-2026-12-28/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '12월 28일 시험자료' }))
 
   fireEvent.click(await screen.findByRole('button', { name: '문제 1' }))
   expect(screen.getByRole('button', { name: '답 보기' })).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledWith(examUrl)
 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
-  expect(await screen.findByRole('button', { name: /exam-2026-12-28/ })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: '12월 28일 시험자료' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: /운영체제 개요/ })).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: '과목' }))

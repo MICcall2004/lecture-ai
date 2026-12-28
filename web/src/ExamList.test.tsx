@@ -12,8 +12,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('opens done exam on click and shows creating status for queued and writing_exam', async () => {
+test('formats exam names, opens done exams on click, and shows running status', async () => {
   const exams = [
+    { name: 'exam-2026-12-28-2', status: 'done', error: null },
     { name: 'exam-2026-12-28', status: 'done', error: null },
     { name: 'exam', status: 'writing_exam', error: null },
     { name: 'exam-2026-12-27', status: 'queued', error: null },
@@ -22,13 +23,19 @@ test('opens done exam on click and shows creating status for queued and writing_
   const onOpen = vi.fn()
   render(<ExamList course="os" onOpen={onOpen} />)
 
-  expect(screen.getByRole('heading', { level: 3, name: '시험자료' })).toBeTruthy()
-  fireEvent.click(await screen.findByRole('button', { name: 'exam-2026-12-28' }))
+  fireEvent.click(await screen.findByRole('button', { name: '12월 28일 시험자료' }))
   expect(onOpen).toHaveBeenCalledWith('exam-2026-12-28')
-  expect(screen.queryByRole('button', { name: 'exam' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'exam-2026-12-27' })).toBeNull()
-  expect(screen.getByText('exam')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '12월 28일 시험자료 2' }))
+  expect(onOpen).toHaveBeenCalledWith('exam-2026-12-28-2')
+  expect(screen.queryByRole('button', { name: '첫 시험자료' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '12월 27일 시험자료' })).toBeNull()
+  expect(screen.getByText('첫 시험자료')).toBeTruthy()
+  expect(screen.getAllByText('만들기 완료')).toHaveLength(2)
   expect(screen.getAllByText('만드는 중')).toHaveLength(2)
+  const items = screen.getAllByRole('listitem')
+  expect(items[1].querySelector('.date')?.textContent).toBe('12월28')
+  expect(items[2].querySelector('.sq')).toBeTruthy()
+  expect(items[3].querySelector('.date')?.className).toBe('date run')
 })
 
 test('shows failed error text and empty or load error messages', async () => {
@@ -42,7 +49,8 @@ test('shows failed error text and empty or load error messages', async () => {
   )
   render(<ExamList course="ml" onOpen={() => {}} />)
   expect(await screen.findByText('Gemini 응답 없음')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'exam' })).toBeNull()
+  expect(screen.getByText('첫 시험자료')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '첫 시험자료' })).toBeNull()
 
   cleanup()
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
@@ -69,7 +77,7 @@ test('reloads every 3 seconds and stops after unmount', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1)
 
   await act(() => vi.advanceTimersByTimeAsync(1))
-  expect(screen.getByRole('button', { name: 'exam' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '첫 시험자료' })).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledTimes(2)
 
   unmount()

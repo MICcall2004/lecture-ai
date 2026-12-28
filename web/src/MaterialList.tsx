@@ -42,15 +42,6 @@ export default function MaterialList({ course }: { course: string }) {
 
   return (
     <section className="materials">
-      <h3>강의자료</h3>
-      <FileUpload
-        id="material-upload"
-        label="PDF 올리기"
-        accept=".pdf"
-        url={materialsUrl}
-        errorMessage={uploadErrorMessage}
-        onUploaded={() => setReloadCount((count) => count + 1)}
-      />
       {loadFailed && (
         <p className="course-error" role="alert">
           강의자료를 불러오지 못했어요
@@ -58,12 +49,23 @@ export default function MaterialList({ course }: { course: string }) {
       )}
       {loaded && materials.length === 0 && <p className="course-status">아직 강의자료가 없어요</p>}
       {materials.length > 0 && (
-        <ul className="material-list">
-          {materials.map((name) => (
-            <li key={name}>{name}</li>
-          ))}
-        </ul>
+        <div className="card">
+          <ul className="rows">
+            {materials.map((name) => (
+              <li key={name}>
+                <span className="sq c0" aria-hidden="true">
+                  <svg className="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg>
+                </span>
+                <div>
+                  <b>{name}</b>
+                  <small>강의자료</small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
+      <FileUpload id="material-upload" label="PDF 올리기" accept=".pdf" url={materialsUrl} errorMessage={uploadErrorMessage} onUploaded={() => setReloadCount((count) => count + 1)} />
     </section>
   )
 }

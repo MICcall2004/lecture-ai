@@ -3,16 +3,22 @@ import FileUpload from './FileUpload.tsx'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 
-function lectureTitle(lecture: Lecture) {
-  if (lecture.status === 'done') return lecture.title ?? lecture.id
-  if (lecture.status === 'failed') return '처리 실패'
-  return '처리 중'
+function dateParts(date: string | null) {
+  if (date === null) return null
+  const [, month, day] = date.split('-')
+  return { month: Number(month), day: Number(day) }
 }
 
-function runningText(status: string) {
-  if (status === 'queued') return '대기 중'
-  if (status === 'transcribing') return '전사 중'
-  return '노트 생성 중'
+function lectureTitle(lecture: Lecture) {
+  if (lecture.status === 'done') return lecture.title ?? lecture.id
+  const parts = dateParts(lecture.date)
+  return parts ? `${parts.month}월 ${parts.day}일 강의` : lecture.id
+}
+
+function runningInfo(status: string) {
+  if (status === 'queued') return { text: '대기 중', step: 1 }
+  if (status === 'transcribing') return { text: '받아 적는 중', step: 2 }
+  return { text: '노트 생성 중', step: 3 }
 }
 
 function uploadErrorMessage(status: number) {
@@ -21,21 +27,28 @@ function uploadErrorMessage(status: number) {
   return '올리지 못했어요'
 }
 
-function LectureDate({ date }: { date: string | null }) {
-  if (date === null) return <div />
-  const [, month, day] = date.split('-')
+function LectureDate({ date, status }: { date: string | null; status: string }) {
+  const parts = dateParts(date)
+  const cls = status === 'done' ? 'date' : status === 'failed' ? 'date bad' : 'date run'
   return (
-    <div>
-      <div className="d-num">{Number(day)}</div>
-      <div className="d-mon">{Number(month)}월</div>
-    </div>
+    <span className={cls} aria-hidden={parts === null || undefined}>
+      {parts && <><small>{parts.month}월</small><b>{parts.day}</b></>}
+    </span>
   )
 }
 
 function LectureStatus({ lecture }: { lecture: Lecture }) {
-  if (lecture.status === 'done') return <div className="l-status">노트 완료</div>
-  if (lecture.status === 'failed') return <div className="l-status err">{lecture.error}</div>
-  return <div className="l-status run">{runningText(lecture.status)}</div>
+  if (lecture.status === 'done') return <small>노트 완료</small>
+  if (lecture.status === 'failed') return <small className="bad">{lecture.error || '처리에 실패했어요'}</small>
+  const { text, step } = runningInfo(lecture.status)
+  return (
+    <>
+      <small className="run">{text}</small>
+      <div className="prog" role="progressbar" aria-label="대기 · 받아 적기 · 노트" aria-valuenow={step} aria-valuemin={1} aria-valuemax={3}>
+        {[1, 2, 3].map((n) => <i key={n} className={n <= step ? 'on' : ''} />)}
+      </div>
+    </>
+  )
 }
 
 export default function LectureList({
@@ -95,14 +108,6 @@ export default function LectureList({
 
   return (
     <section>
-      <FileUpload
-        id="lecture-upload"
-        label="수업 녹음 올리기"
-        accept=".m4a,.mp3,.wav,.aac,.webm"
-        url={lecturesUrl}
-        errorMessage={uploadErrorMessage}
-        onUploaded={() => setReloadCount((count) => count + 1)}
-      />
       {loadFailed && (
         <p className="course-error" role="alert">
           강의를 불러오지 못했어요
@@ -116,44 +121,40 @@ export default function LectureList({
       {!loaded && !loadFailed && <p className="course-status">불러오는 중…</p>}
       {loaded && lectures.length === 0 && <p className="course-status">아직 강의가 없어요</p>}
       {lectures.length > 0 && (
-        <ol className="lectures">
-          {lectures.map((lecture) => {
-            const title = lectureTitle(lecture)
-            return (
-              <li key={lecture.id}>
-                <LectureDate date={lecture.date} />
-                <div>
-                  {lecture.status === 'done' ? (
-                    <button
-                      type="button"
-                      className="l-title"
-                      onClick={() => onOpen(lecture.id)}
-                    >
-                      {title}
-                    </button>
-                  ) : (
-                    <div className="l-title">{title}</div>
+        <div className="card">
+          <ul className="rows">
+            {lectures.map((lecture) => {
+              const title = lectureTitle(lecture)
+              return (
+                <li key={lecture.id}>
+                  <LectureDate date={lecture.date} status={lecture.status} />
+                  <div>
+                    {lecture.status === 'done' ? (
+                      <button type="button" className="row-btn" onClick={() => onOpen(lecture.id)}>{title}</button>
+                    ) : (
+                      <b>{title}</b>
+                    )}
+                    <LectureStatus lecture={lecture} />
+                  </div>
+                  {lecture.status === 'done' && (
+                    <>
+                      <span className="tag g">완료</span>
+                      <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                    </>
                   )}
-                  {title !== lecture.id && (lecture.date === null || lecture.title === null) && (
-                    <div className="l-status">{lecture.id}</div>
-                  )}
-                  <LectureStatus lecture={lecture} />
                   {lecture.status === 'failed' && (
-                    <button
-                      type="button"
-                      className="pill"
-                      disabled={retryingIds.includes(lecture.id)}
-                      onClick={() => retryLecture(lecture.id)}
-                    >
+                    <button type="button" className="mini" disabled={retryingIds.includes(lecture.id)} onClick={() => retryLecture(lecture.id)}>
                       다시 시도
                     </button>
                   )}
-                </div>
-              </li>
-            )
-          })}
-        </ol>
+                  {lecture.status !== 'done' && lecture.status !== 'failed' && <span className="tag b">처리 중</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
+      <FileUpload id="lecture-upload" label="수업 녹음 올리기" accept=".m4a,.mp3,.wav,.aac,.webm" url={lecturesUrl} errorMessage={uploadErrorMessage} onUploaded={() => setReloadCount((count) => count + 1)} />
     </section>
   )
 }
