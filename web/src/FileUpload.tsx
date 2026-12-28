@@ -5,6 +5,7 @@ export default function FileUpload({
   label,
   accept,
   url,
+  date,
   errorMessage,
   onUploaded,
 }: {
@@ -12,6 +13,7 @@ export default function FileUpload({
   label: string
   accept: string
   url: string
+  date?: string
   errorMessage: (status: number) => string
   onUploaded: () => void
 }) {
@@ -24,6 +26,7 @@ export default function FileUpload({
     try {
       const formData = new FormData()
       formData.append('file', file)
+      if (date) formData.append('lecture_date', date)
       const res = await fetch(url, { method: 'POST', body: formData })
       if (res.status === 201) {
         onUploaded()
