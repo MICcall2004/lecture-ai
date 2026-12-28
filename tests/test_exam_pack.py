@@ -251,3 +251,17 @@ def test_add_images_caps_at_max_images_and_strips_fourth_tag(
     assert "![첫 그림](exam_images/exam/1.jpg)" in result
     assert "![둘째 그림](exam_images/exam/2.jpg)" in result
     assert "![셋째 그림](exam_images/exam/3.jpg)" in result
+
+
+def test_add_images_does_not_strip_next_line_after_unclosed_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    raw_exam = (
+        "닫히지 않은 [[그림: 미완성 표시\n"
+        "다음 줄 코드: m[a[0]]\n"
+    )
+    monkeypatch.setattr(llm, "generate_image", lambda prompt: b"jpeg")
+
+    result = pack.add_images(raw_exam, tmp_path / "exam")
+
+    assert "다음 줄 코드: m[a[0]]" in result

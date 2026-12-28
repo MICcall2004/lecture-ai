@@ -11,7 +11,7 @@ PROMPT_PATH = Path(__file__).parent / "prompts" / "exam.md"
 IMAGE_PROMPT_PATH = Path(__file__).parent / "prompts" / "image.md"
 MAX_IMAGES = 3
 IMAGE_TAG_RE = re.compile(r"^[ \t]*\[\[그림:([^|\n]+)\|(.+)\]\][ \t]*$", re.MULTILINE)
-LEFTOVER_TAG_RE = re.compile(r"\[\[그림:.*?\]\]", re.DOTALL)
+LEFTOVER_TAG_RE = re.compile(r"\[\[그림:.*?\]\]")
 
 
 def add_images(markdown: str, image_dir: Path) -> str:
