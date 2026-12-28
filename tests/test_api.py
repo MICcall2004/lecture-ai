@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -400,10 +401,42 @@ def test_get_exam_returns_markdown_and_rejects_invalid_names(tmp_path: Path) -> 
 
     ok = client.get("/api/courses/os/exams/exam")
     assert ok.status_code == 200
-    assert ok.json() == {"name": "exam", "markdown": markdown}
+    assert ok.json() == {"name": "exam", "markdown": markdown, "quiz": None}
 
     assert client.get("/api/courses/os/exams/notes").status_code == 404
     assert client.get("/api/courses/os/exams/exam-x").status_code == 404
+
+
+def test_get_exam_returns_quiz_or_null_when_unreadable(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "exam.md").write_text("# 시험공부", encoding="utf-8")
+    quiz_dir = data_dir / "os" / "exam_quizzes"
+    quiz_dir.mkdir()
+    quiz_data = [
+        {
+            "question": "문제",
+            "options": ["1", "2", "3", "4"],
+            "answer": 0,
+            "explanation": "해설",
+        }
+    ]
+    (quiz_dir / "exam.json").write_text(json.dumps(quiz_data, ensure_ascii=False), encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    ok = client.get("/api/courses/os/exams/exam")
+    assert ok.status_code == 200
+    assert ok.json() == {"name": "exam", "markdown": "# 시험공부", "quiz": quiz_data}
+
+    (quiz_dir / "exam.json").write_text("{broken json", encoding="utf-8")
+    broken = client.get("/api/courses/os/exams/exam")
+    assert broken.status_code == 200
+    assert broken.json()["quiz"] is None
+
+    (quiz_dir / "exam.json").write_text('{"not": "list"}', encoding="utf-8")
+    non_list = client.get("/api/courses/os/exams/exam")
+    assert non_list.status_code == 200
+    assert non_list.json()["quiz"] is None
 
 
 def test_get_exam_image_returns_jpeg(tmp_path: Path) -> None:

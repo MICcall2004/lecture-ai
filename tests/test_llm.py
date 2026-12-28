@@ -15,10 +15,14 @@ def _patch_genai(
     response_text: str | None,
     captured: dict[str, object] | None = None,
 ) -> None:
-    def generate_content(*, model: str, contents: list[object]) -> SimpleNamespace:
+    def generate_content(
+        *, model: str, contents: list[object], config: dict[str, object] | None = None
+    ) -> SimpleNamespace:
         if captured is not None:
             captured["model"] = model
             captured["contents"] = contents
+            if config is not None:
+                captured["config"] = config
         return SimpleNamespace(text=response_text)
 
     class FakeClient:
@@ -76,6 +80,40 @@ def test_generate_builds_contents_with_pdf_parts_before_prompt(
         ("part", b"%PDF-2", "application/pdf"),
         "프롬프트",
     ]
+
+
+def test_generate_json_passes_mime_type_schema_and_pdf_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pdf_path = tmp_path / "slides.pdf"
+    pdf_path.write_bytes(b"%PDF-slides")
+    schema = {"type": "array", "items": {"type": "string"}}
+    captured: dict[str, object] = {}
+    _patch_genai(monkeypatch, '["ok"]', captured=captured)
+
+    result = llm.generate_json("문제 생성", [pdf_path], schema)
+
+    assert result == '["ok"]'
+    assert captured["model"] == llm.MODEL
+    assert captured["contents"] == [
+        "다음 강의자료 PDF 파일명: slides.pdf",
+        ("part", b"%PDF-slides", "application/pdf"),
+        "문제 생성",
+    ]
+    assert captured["config"] == {
+        "response_mime_type": "application/json",
+        "response_json_schema": schema,
+    }
+
+
+@pytest.mark.parametrize("response_text", [None, ""])
+def test_generate_json_raises_when_response_text_is_missing(
+    monkeypatch: pytest.MonkeyPatch, response_text: str | None
+) -> None:
+    _patch_genai(monkeypatch, response_text)
+
+    with pytest.raises(RuntimeError):
+        llm.generate_json("문제 생성", [], {"type": "array"})
 
 
 def _patch_genai_image(
