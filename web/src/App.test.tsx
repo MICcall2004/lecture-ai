@@ -1,141 +1,99 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
+
+const lecture = { id: '2026-12-21-1', date: '2026-12-21', title: '운영체제 개요', status: 'done', error: null }
+const courseUrl = `/api/courses/${encodeURIComponent('영어 회화')}`
+const noteUrl = `${courseUrl}/lectures/2026-12-21-1/note`
+const examUrl = `${courseUrl}/exams/exam-2026-12-28`
+const examMarkdown = [
+  '## 핵심 개념 요약\n\n핵심 개념 설명.',
+  '## 용어 정리표\n\n| 용어 | 영어 원문 | 설명 |\n| --- | --- | --- |\n| 페이지 | page | 블록 |',
+  '## 예상 문제와 답\n\n### 문제 1\n이유는?\n\n**모범 답안**: 캐시',
+].join('\n\n')
+
+const responses = new Map<string, object>([
+  [
+    '/api/summary',
+    [
+      { name: 'ml', lectures: [], materials: 0, exams: 0 },
+      { name: '영어 회화', lectures: [lecture], materials: 0, exams: 1 },
+    ],
+  ],
+  [`${courseUrl}/lectures`, [lecture]],
+  [`${courseUrl}/exams`, [{ name: 'exam-2026-12-28', status: 'done', error: null }]],
+  [noteUrl, { title: '운영체제 개요', markdown: '# 운영체제 개요\n\n프로세스는 실행 중인 프로그램이다.' }],
+  [examUrl, { name: 'exam-2026-12-28', markdown: examMarkdown }],
+])
+
+const fetchMock = vi.fn((url: string) => {
+  const data = responses.get(url)
+  return Promise.resolve(new Response(JSON.stringify(data ?? {}), { status: data ? 200 : 404 }))
+})
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  vi.stubGlobal('fetch', fetchMock)
+})
 
 afterEach(() => {
   cleanup()
+  fetchMock.mockClear()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
-test('renders lecture-ai heading', () => {
-  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+test('opens note from home through course and goes back step by step', async () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: 'lecture-ai' })).toBeTruthy()
-})
 
-test('opens lectures of selected course and goes back', async () => {
-  const fetchMock = vi.fn((url: string) => {
-    const data = url === '/api/courses' ? ['ml', '영어 회화'] : []
-    return Promise.resolve(new Response(JSON.stringify(data), { status: 200 }))
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  render(<App />)
-
-  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
+  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
-  expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'ml' })).toBeNull()
-  expect(fetchMock).toHaveBeenCalledWith(
-    `/api/courses/${encodeURIComponent('영어 회화')}/lectures`,
-  )
+  expect(screen.queryByRole('heading', { name: '내 과목' })).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: '과목' }))
-  expect(await screen.findByRole('button', { name: 'ml' })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
-})
-
-test('opens lecture note and returns to lecture list on back', async () => {
-  const lecturesUrl = `/api/courses/${encodeURIComponent('영어 회화')}/lectures`
-  const examsUrl = `/api/courses/${encodeURIComponent('영어 회화')}/exams`
-  const noteUrl = `${lecturesUrl}/2026-12-20-1/note`
-  const fetchMock = vi.fn((url: string) => {
-    if (url === '/api/courses') {
-      return Promise.resolve(new Response(JSON.stringify(['ml', '영어 회화']), { status: 200 }))
-    }
-    if (url === lecturesUrl) {
-      const lectures = [
-        {
-          id: '2026-12-20-1',
-          date: '2026-12-20',
-          title: '운영체제 개요',
-          status: 'done',
-          error: null,
-        },
-      ]
-      return Promise.resolve(new Response(JSON.stringify(lectures), { status: 200 }))
-    }
-    if (url === examsUrl) {
-      return Promise.resolve(new Response(JSON.stringify([]), { status: 200 }))
-    }
-    if (url === noteUrl) {
-      const note = {
-        title: '운영체제 개요',
-        markdown: '# 운영체제 개요\n\n프로세스는 실행 중인 프로그램이다.',
-      }
-      return Promise.resolve(new Response(JSON.stringify(note), { status: 200 }))
-    }
-    return Promise.resolve(new Response('', { status: 404 }))
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  render(<App />)
-
-  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
-  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
-  expect(await screen.findByRole('heading', { name: '운영체제 개요' })).toBeTruthy()
-  expect(screen.getByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: /운영체제 개요/ }))
+  expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledWith(noteUrl)
   expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
-  expect(await screen.findByRole('button', { name: '운영체제 개요' })).toBeTruthy()
-  expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
+  expect(await screen.findByRole('button', { name: /운영체제 개요/ })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '과목' }))
+  expect(await screen.findByRole('heading', { name: '내 과목' })).toBeTruthy()
 })
 
-test('returns to exam tab from exam note and starts at lecture tab when course is reopened', async () => {
-  const coursePrefix = `/api/courses/${encodeURIComponent('영어 회화')}`
-  const lecturesUrl = `${coursePrefix}/lectures`
-  const examsUrl = `${coursePrefix}/exams`
-  const examUrl = `${examsUrl}/exam-2026-12-28`
-  const fetchMock = vi.fn((url: string) => {
-    if (url === '/api/courses') {
-      return Promise.resolve(new Response(JSON.stringify(['ml', '영어 회화']), { status: 200 }))
-    }
-    if (url === lecturesUrl) {
-      const lectures = [
-        {
-          id: '2026-12-20-1',
-          date: '2026-12-20',
-          title: '운영체제 개요',
-          status: 'done',
-          error: null,
-        },
-      ]
-      return Promise.resolve(new Response(JSON.stringify(lectures), { status: 200 }))
-    }
-    if (url === examsUrl) {
-      const exams = [{ name: 'exam-2026-12-28', status: 'done', error: null }]
-      return Promise.resolve(new Response(JSON.stringify(exams), { status: 200 }))
-    }
-    if (url === examUrl) {
-      const exam = {
-        name: 'exam-2026-12-28',
-        markdown: '# 중간고사 정리\n\n핵심 개념 요약.',
-      }
-      return Promise.resolve(new Response(JSON.stringify(exam), { status: 200 }))
-    }
-    return Promise.resolve(new Response('', { status: 404 }))
-  })
-  vi.stubGlobal('fetch', fetchMock)
+test('opens exam in ExamView, returns to exam tab, and reopens course at lecture tab', async () => {
   render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '시험 1' }))
+  fireEvent.click(await screen.findByRole('button', { name: /exam-2026-12-28/ }))
 
-  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
-  fireEvent.click(await screen.findByRole('button', { name: '시험' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'exam-2026-12-28' }))
-  expect(await screen.findByRole('heading', { name: '중간고사 정리' })).toBeTruthy()
-  expect(screen.getByText('핵심 개념 요약.')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: '문제 1' }))
+  expect(screen.getByRole('button', { name: '답 보기' })).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledWith(examUrl)
-  expect(screen.queryByRole('heading', { name: '영어 회화' })).toBeNull()
-  expect(screen.queryByRole('heading', { name: '시험자료' })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+  expect(await screen.findByRole('button', { name: /exam-2026-12-28/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /운영체제 개요/ })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '과목' }))
+  fireEvent.click(await screen.findByRole('button', { name: /영어 회화/ }))
+  expect(await screen.findByRole('button', { name: /운영체제 개요/ })).toBeTruthy()
+})
+
+test('opens lecture from home and goes back to its course', async () => {
+  render(<App />)
+  await screen.findByRole('button', { name: /영어 회화/ })
+  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  fireEvent.click(screen.getByRole('button', { name: /운영체제 개요/ }))
+  expect(await screen.findByText('프로세스는 실행 중인 프로그램이다.')).toBeTruthy()
+  expect(fetchMock).toHaveBeenCalledWith(noteUrl)
 
   fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
   expect(await screen.findByRole('heading', { name: '영어 회화' })).toBeTruthy()
-  expect(await screen.findByRole('heading', { name: '시험자료' })).toBeTruthy()
-  expect(await screen.findByRole('button', { name: 'exam-2026-12-28' })).toBeTruthy()
-  expect(screen.queryByText('핵심 개념 요약.')).toBeNull()
-  expect(screen.queryByRole('button', { name: '운영체제 개요' })).toBeNull()
-
-  fireEvent.click(screen.getByRole('button', { name: '과목' }))
-  fireEvent.click(await screen.findByRole('button', { name: '영어 회화' }))
-  expect(await screen.findByRole('button', { name: '운영체제 개요' })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: '시험자료' })).toBeNull()
+  expect(await screen.findByRole('button', { name: /운영체제 개요/ })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: '내 과목' })).toBeNull()
 })

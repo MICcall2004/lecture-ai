@@ -1,34 +1,42 @@
 import { useState } from 'react'
-import CourseList from './CourseList.tsx'
 import CoursePage from './CoursePage.tsx'
+import ExamView from './ExamView.tsx'
+import Home from './Home.tsx'
 import NoteView from './NoteView.tsx'
 
 export default function App() {
   const [course, setCourse] = useState('')
   const [tab, setTab] = useState('lectures')
-  const [noteUrl, setNoteUrl] = useState('')
-  const courseUrl = `/api/courses/${encodeURIComponent(course)}`
+  const [path, setPath] = useState('')
+  const url = `/api/courses/${encodeURIComponent(course)}/${path}`
 
   function openCourse(name: string) {
     setCourse(name)
     setTab('lectures')
   }
 
+  function openLecture(name: string, id: string) {
+    openCourse(name)
+    setPath(`lectures/${encodeURIComponent(id)}/note`)
+  }
+
   return (
     <main>
       <h1>lecture-ai</h1>
       {course === '' ? (
-        <CourseList onSelect={openCourse} />
-      ) : noteUrl !== '' ? (
-        <NoteView url={noteUrl} onBack={() => setNoteUrl('')} />
-      ) : (
+        <Home onOpenCourse={openCourse} onOpenLecture={openLecture} />
+      ) : path === '' ? (
         <CoursePage
           course={course}
           tab={tab}
           onTab={setTab}
           onBack={() => setCourse('')}
-          onOpen={(path) => setNoteUrl(`${courseUrl}/${path}`)}
+          onOpen={setPath}
         />
+      ) : path.startsWith('exams/') ? (
+        <ExamView url={url} onBack={() => setPath('')} />
+      ) : (
+        <NoteView url={url} onBack={() => setPath('')} />
       )}
     </main>
   )
