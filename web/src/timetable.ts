@@ -1,6 +1,43 @@
 export type Slot = { day: number; start: string; end: string }
 export type Entry = { course: string; title: string; slots: Slot[] }
 export type Term = { start: string; end: string }
+export type Mark = { date: string; course: string; label: string; color: number | null; recorded: boolean }
+
+export function inTerm(date: string, term: Term | null): boolean {
+  return term === null || (date >= term.start && date <= term.end)
+}
+
+export function calendarMarks(
+  entries: Entry[],
+  term: Term | null,
+  lectures: { course: string; date: string }[],
+  dates: string[],
+): Mark[] {
+  const marks: Mark[] = []
+  const add = (date: string, course: string, recorded: boolean) => {
+    if (marks.some((mark) => mark.date === date && mark.course === course)) return
+    marks.push({
+      date,
+      course,
+      label: courseLabel(course, entries),
+      color: courseColor(course, entries),
+      recorded,
+    })
+  }
+  for (const lecture of lectures) {
+    if (dates.includes(lecture.date)) add(lecture.date, lecture.course, true)
+  }
+  if (term === null) return marks
+  for (const date of dates) {
+    if (!inTerm(date, term)) continue
+    const [year, month, day] = date.split('-').map(Number)
+    const weekday = (new Date(year, month - 1, day).getDay() + 6) % 7
+    for (const entry of entries) {
+      if (entry.slots.some((slot) => slot.day === weekday)) add(date, entry.course, false)
+    }
+  }
+  return marks
+}
 
 export function courseLabel(course: string, entries: Entry[]): string {
   return entries.find((entry) => entry.course === course)?.title || course

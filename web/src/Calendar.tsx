@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { calendarMarks, type Entry, type Mark, type Term } from './timetable.ts'
 import './calendar.css'
 
 export function localDate(day: Date): string {
@@ -7,15 +8,29 @@ export function localDate(day: Date): string {
   return `${day.getFullYear()}-${month}-${date}`
 }
 
+function dotClass(mark: Mark): string {
+  return ['dot', mark.color !== null && `k${mark.color}`, !mark.recorded && 'plan'].filter(Boolean).join(' ')
+}
+
+function dayLabel(day: number, marks: Mark[]): string | undefined {
+  if (marks.length === 0) return undefined
+  const detail = marks.map((mark) => `${mark.label} ${mark.recorded ? '녹음 있음' : '수업만'}`).join(', ')
+  return `${day}일 ${detail}`
+}
+
 export default function Calendar({
   today,
   selected,
-  marks,
+  entries = [],
+  term = null,
+  lectures = [],
   onSelect,
 }: {
   today: string
   selected: string
-  marks: { date: string; color: number | null }[]
+  entries?: Entry[]
+  term?: Term | null
+  lectures?: { course: string; date: string }[]
   onSelect: (date: string) => void
 }) {
   const [todayYear, todayMonth] = today.split('-').map(Number)
@@ -27,6 +42,7 @@ export default function Calendar({
   const dates = Array.from({ length: dayCount }, (_, index) =>
     localDate(new Date(year, month, index + 1)),
   )
+  const marks = calendarMarks(entries, term, lectures, dates)
 
   return (
     <section className="card calendar">
@@ -65,25 +81,29 @@ export default function Calendar({
         {blanks.map((blank) => (
           <span key={blank} />
         ))}
-        {dates.map((date, index) => (
-          <button
-            key={date}
-            type="button"
-            className="day"
-            aria-pressed={date === selected}
-            disabled={date > today}
-            onClick={() => onSelect(date)}
-          >
-            <b>{index + 1}</b>
-            <span className="dots">
-              {marks
-                .filter((mark) => mark.date === date)
-                .map((mark, markIndex) => (
-                  <i key={markIndex} className={mark.color === null ? 'dot' : `dot k${mark.color}`} />
-                ))}
-            </span>
-          </button>
-        ))}
+        {dates.map((date, index) => {
+          const dayMarks = marks.filter((mark) => mark.date === date)
+          return (
+            <button
+              key={date}
+              type="button"
+              className="day"
+              aria-label={dayLabel(index + 1, dayMarks)}
+              aria-pressed={date === selected}
+              disabled={date > today}
+              onClick={() => onSelect(date)}
+            >
+              <b>{index + 1}</b>
+              <span className="dots" aria-hidden="true">
+                {dayMarks.map((mark) => <i key={mark.course} className={dotClass(mark)} />)}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="legend">
+        <span><i aria-hidden="true" />녹음 있음</span>
+        <span><i className="plan" aria-hidden="true" />수업만</span>
       </div>
     </section>
   )

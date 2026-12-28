@@ -50,7 +50,7 @@ test('hides upload button before selecting a date and lists courses', async () =
   expect(screen.getByText('처리 중')).toBeTruthy()
   expect(screen.getByText('실패')).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: /operating-systems/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^operating-systems/ }))
   expect(onOpenCourse).toHaveBeenCalledWith('operating-systems')
 })
 
@@ -63,7 +63,7 @@ test('shows day lectures with course names, opens only done lectures, and opens 
   render(<Home onOpenCourse={() => {}} onOpenLecture={onOpenLecture} />)
 
   await act(() => vi.advanceTimersByTimeAsync(0))
-  const day21 = screen.getByRole('button', { name: '21' })
+  const day21 = screen.getByRole('button', { name: '21일 database-systems 녹음 있음, operating-systems 녹음 있음' })
   expect(Array.from(day21.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot', 'dot'])
 
   fireEvent.click(day21)
@@ -73,7 +73,7 @@ test('shows day lectures with course names, opens only done lectures, and opens 
   fireEvent.click(screen.getByRole('button', { name: /Virtual Memory/ }))
   expect(onOpenLecture).toHaveBeenCalledWith('operating-systems', '2026-12-21-1')
 
-  fireEvent.click(screen.getByRole('button', { name: '18' }))
+  fireEvent.click(screen.getByRole('button', { name: '18일 database-systems 녹음 있음, operating-systems 녹음 있음' }))
   expect(screen.getByText('database-systems · 받아 적는 중…')).toBeTruthy()
   expect(screen.getByText('operating-systems · 처리에 실패했어요')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /12월 18일 강의/ })).toBeNull()
@@ -180,12 +180,12 @@ test('shows Korean course titles in course list, day lectures, and upload sheet 
   render(<Home entries={entries} onOpenCourse={onOpenCourse} onOpenLecture={onOpenLecture} />)
 
   await act(() => vi.advanceTimersByTimeAsync(0))
-  const courseBtn = screen.getByRole('button', { name: /운영체제/ })
+  const courseBtn = screen.getByRole('button', { name: /^운영체제/ })
   expect(courseBtn.querySelector('.sq')?.textContent).toBe('운')
   fireEvent.click(courseBtn)
   expect(onOpenCourse).toHaveBeenCalledWith('operating-systems')
 
-  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  fireEvent.click(screen.getByRole('button', { name: '21일 database-systems 녹음 있음, 운영체제 녹음 있음' }))
   const lectureBtn = screen.getByRole('button', { name: /Virtual Memory.*운영체제/ })
   expect(lectureBtn.querySelector('.sq')?.textContent).toBe('운')
   fireEvent.click(lectureBtn)
@@ -212,13 +212,15 @@ test('shows unrecorded scheduled classes without duplicating recorded courses', 
   render(<Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
 
   await act(() => vi.advanceTimersByTimeAsync(0))
-  fireEvent.click(screen.getByRole('button', { name: '14' }))
+  const day14 = screen.getByRole('button', { name: '14' })
+  expect(day14.querySelectorAll('.dot')).toHaveLength(0)
+  fireEvent.click(day14)
   expect(screen.queryByText('이 날은 강의가 없어요')).toBeNull()
   expect(screen.getByText('09:00–10:15 · 녹음 없음')).toBeTruthy()
   expect(screen.getByText('13:00–14:15 · 녹음 없음')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /녹음 없음/ })).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  fireEvent.click(screen.getByRole('button', { name: '21일 database-systems 녹음 있음, 운영체제 녹음 있음' }))
   expect(screen.getByRole('button', { name: /Virtual Memory.*운영체제/ })).toBeTruthy()
   expect(screen.queryByText('09:00–10:15 · 녹음 없음')).toBeNull()
   expect(screen.getByText('13:00–14:15 · 녹음 없음')).toBeTruthy()
@@ -251,16 +253,16 @@ test('uses matching course color classes across sidebar, home icons, planned cla
   const home = within(document.querySelector('.home') as HTMLElement)
 
   const sideOsClass = sidebar.getByRole('button', { name: /운영체제/ }).querySelector('.sq')?.className
-  const homeOsClass = home.getByRole('button', { name: /운영체제/ }).querySelector('.sq')?.className
+  const homeOsClass = home.getByRole('button', { name: /^운영체제/ }).querySelector('.sq')?.className
   expect(sideOsClass).toBe('sq k1')
   expect(homeOsClass).toBe(sideOsClass)
 
   const sideDbClass = sidebar.getByRole('button', { name: /database-systems/ }).querySelector('.sq')?.className
-  const homeDbClass = home.getByRole('button', { name: /database-systems/ }).querySelector('.sq')?.className
+  const homeDbClass = home.getByRole('button', { name: /^database-systems/ }).querySelector('.sq')?.className
   expect(sideDbClass).toBe('sq')
   expect(homeDbClass).toBe(sideDbClass)
 
-  const day21 = home.getByRole('button', { name: '21' })
+  const day21 = home.getByRole('button', { name: '21일 database-systems 녹음 있음, 운영체제 녹음 있음' })
   expect(day21.querySelectorAll('.dot.k1')).toHaveLength(1)
   expect(Array.from(day21.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot', 'dot k1'])
 
@@ -273,4 +275,43 @@ test('uses matching course color classes across sidebar, home icons, planned cla
   const sheet = within(screen.getByRole('dialog'))
   expect(sheet.getByLabelText('운영체제').closest('li')?.querySelector('.sq')?.className).toBe('sq k1')
   expect(sheet.getByLabelText('database-systems').closest('li')?.querySelector('.sq')?.className).toBe('sq')
+})
+
+test('hides empty dots, planned classes, and upload recommendations outside term while keeping recorded dots', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const entries = [
+    { course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+    { course: 'algorithms', title: '알고리즘', slots: [{ day: 0, start: '13:00', end: '14:15' }] },
+  ]
+  const term = { start: '2026-09-01', end: '2026-12-19' }
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  render(<Home entries={entries} term={term} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const day14 = screen.getByRole('button', { name: '14일 운영체제 수업만, 알고리즘 수업만' })
+  expect(Array.from(day14.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot k0 plan', 'dot k1 plan'])
+  fireEvent.click(day14)
+  expect(screen.getByText('09:00–10:15 · 녹음 없음')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '12월 14일 녹음 올리기' }))
+  expect(screen.getByText('추천')).toBeTruthy()
+  expect(screen.getByText('이날 수업 아님')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+
+  const day21 = screen.getByRole('button', { name: '21일 database-systems 녹음 있음, 운영체제 녹음 있음' })
+  expect(Array.from(day21.querySelectorAll('.dot')).map((dot) => dot.className)).toEqual(['dot', 'dot k0'])
+  fireEvent.click(day21)
+  expect(screen.queryByText('13:00–14:15 · 녹음 없음')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  expect(screen.queryByText('추천')).toBeNull()
+  expect(screen.queryByText('이날 수업 아님')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+
+  const day28 = screen.getByRole('button', { name: '28' })
+  expect(day28.querySelectorAll('.dot')).toHaveLength(0)
+  fireEvent.click(day28)
+  expect(screen.getByText('이 날은 강의가 없어요')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '12월 28일 녹음 올리기' }))
+  expect(screen.queryByText('추천')).toBeNull()
+  expect(screen.queryByText('이날 수업 아님')).toBeNull()
 })

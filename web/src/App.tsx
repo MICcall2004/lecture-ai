@@ -4,7 +4,7 @@ import ExamView from './ExamView.tsx'
 import Home from './Home.tsx'
 import NoteView from './NoteView.tsx'
 import Sidebar from './Sidebar.tsx'
-import { courseLabel, type Entry } from './timetable.ts'
+import { courseLabel, type Entry, type Term } from './timetable.ts'
 import TimetableEditor from './TimetableEditor.tsx'
 import Toolbar from './Toolbar.tsx'
 import { useWide } from './useWide.ts'
@@ -14,6 +14,7 @@ export default function App() {
   const wide = useWide()
   const initialEntries: Entry[] = []
   const [entries, setEntries] = useState(initialEntries)
+  const [term, setTerm] = useState(null as Term | null)
   const [timetableReload, setTimetableReload] = useState(0)
   const [timetableOpen, setTimetableOpen] = useState(false)
   const initialCourses: string[] = []
@@ -30,10 +31,16 @@ export default function App() {
     let active = true
     fetch('/api/timetable')
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data: { courses: Entry[] }) => {
-        if (active) setEntries(Array.isArray(data.courses) ? data.courses : [])
+      .then((data: { term?: Term | null; courses: Entry[] }) => {
+        if (!active) return
+        setEntries(Array.isArray(data.courses) ? data.courses : [])
+        setTerm(data.term?.start && data.term?.end ? data.term : null)
       })
-      .catch(() => { if (active) setEntries([]) })
+      .catch(() => {
+        if (!active) return
+        setEntries([])
+        setTerm(null)
+      })
     return () => { active = false }
   }, [timetableReload])
 
@@ -60,7 +67,7 @@ export default function App() {
     setTimetableOpen(true)
   }
 
-  const home = <Home entries={entries} onOpenCourse={openCourse} onOpenLecture={openLecture} onOpenTimetable={openTimetable} />
+  const home = <Home entries={entries} term={term} onOpenCourse={openCourse} onOpenLecture={openLecture} onOpenTimetable={openTimetable} />
   const list = (
     <CoursePage
       key={course}
