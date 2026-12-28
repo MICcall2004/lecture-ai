@@ -5,6 +5,42 @@ export function courseLabel(course: string, entries: Entry[]): string {
   return entries.find((entry) => entry.course === course)?.title || course
 }
 
+function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number)
+  return hours * 60 + minutes
+}
+
+function minutesAway(start: string, end: string, nowMinutes: number): number {
+  const startMin = toMinutes(start)
+  const endMin = toMinutes(end)
+  if (nowMinutes >= startMin && nowMinutes <= endMin) return 0
+  return Math.min(Math.abs(nowMinutes - startMin), Math.abs(nowMinutes - endMin))
+}
+
+export function classesOn(
+  entries: Entry[],
+  date: string,
+  now: Date,
+): { course: string; title: string; start: string; end: string }[] {
+  const [year, month, day] = date.split('-').map(Number)
+  const weekday = (new Date(year, month - 1, day).getDay() + 6) % 7
+  const isToday = now.getFullYear() === year && now.getMonth() + 1 === month && now.getDate() === day
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  return entries
+    .flatMap((entry) =>
+      entry.slots
+        .filter((slot) => slot.day === weekday)
+        .map((slot) => ({ course: entry.course, title: entry.title, start: slot.start, end: slot.end })),
+    )
+    .sort((a, b) => {
+      if (isToday) {
+        const diff = minutesAway(a.start, a.end, nowMinutes) - minutesAway(b.start, b.end, nowMinutes)
+        if (diff !== 0) return diff
+      }
+      return toMinutes(a.start) - toMinutes(b.start)
+    })
+}
+
 export function timetableError(entries: Entry[]): string {
   const courses = entries.map((entry) => entry.course)
   for (const [index, entry] of entries.entries()) {

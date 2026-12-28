@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
-import { courseLabel, type Entry } from './timetable.ts'
+import { classesOn, courseLabel, type Entry } from './timetable.ts'
 import TimetableEditor from './TimetableEditor.tsx'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
@@ -71,6 +71,9 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
   const dayLectures = summary.flatMap((course, index) =>
     course.lectures.filter((lecture) => selected && lecture.date === selected).map((lecture) => ({ course: course.name, color: index % 3, lecture })),
   )
+  const dayClasses = selected ? classesOn(entries, selected, now) : []
+  const recordedCourses = new Set(dayLectures.map(({ course }) => course))
+  const planned = dayClasses.filter((item) => !recordedCourses.has(item.course))
   const [selYear, selMonth, selDay] = selected ? selected.split('-').map(Number) : [0, 0, 0]
   const weekday = selected ? '일월화수목금토'[new Date(selYear, selMonth - 1, selDay).getDay()] : ''
 
@@ -87,7 +90,7 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
       ) : (
         <section className="card">
           <div className="ch"><h3>{selMonth}월 {selDay}일 {weekday}요일</h3><small>강의 {dayLectures.length}개</small></div>
-          {dayLectures.length === 0 ? <p className="empty">이 날은 강의가 없어요</p> : (
+          {dayLectures.length === 0 && planned.length === 0 ? <p className="empty">이 날은 강의가 없어요</p> : (
             <ul className="rows">
               {dayLectures.map(({ course, color, lecture }) => {
                 const label = courseLabel(course, entries)
@@ -102,6 +105,17 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
                   </>
                 )
                 return <li key={`${course}-${lecture.id}`}>{done ? <button type="button" className="row" onClick={() => onOpenLecture(course, lecture.id)}>{body}</button> : <div className="row">{body}</div>}</li>
+              })}
+              {planned.map((item, index) => {
+                const label = item.title || item.course
+                return (
+                  <li key={`plan-${item.course}-${item.start}-${index}`}>
+                    <div className="row planned">
+                      <span className="sq" aria-hidden="true">{label[0].toUpperCase()}</span>
+                      <div><b>{label}</b><small>{`${item.start}–${item.end} · 녹음 없음`}</small></div>
+                    </div>
+                  </li>
+                )
               })}
             </ul>
           )}
@@ -134,7 +148,7 @@ export default function Home({ onOpenCourse, onOpenLecture, entries = [], onSave
       </section>
       {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {sheetOpen && selected && (
-        <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
+        <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} classes={dayClasses} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
       )}
       {timetableOpen && (
         <TimetableEditor courses={summary.map((course) => course.name)} onClose={() => setTimetableOpen(false)} onSaved={() => { setTimetableOpen(false); setReloadCount((count) => count + 1); onSaved?.() }} />

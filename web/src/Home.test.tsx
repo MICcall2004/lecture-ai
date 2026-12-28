@@ -237,3 +237,33 @@ test('calls onSaved after TimetableEditor saves', async () => {
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(onSaved).toHaveBeenCalledTimes(1)
 })
+
+test('shows unrecorded scheduled classes without duplicating recorded courses', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const entries = [
+    { course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+    { course: 'algorithms', title: '알고리즘', slots: [{ day: 0, start: '13:00', end: '14:15' }] },
+  ]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  render(<Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '14' }))
+  expect(screen.queryByText('이 날은 강의가 없어요')).toBeNull()
+  expect(screen.getByText('09:00–10:15 · 녹음 없음')).toBeTruthy()
+  expect(screen.getByText('13:00–14:15 · 녹음 없음')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /녹음 없음/ })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '21' }))
+  expect(screen.getByRole('button', { name: /Virtual Memory.*운영체제/ })).toBeTruthy()
+  expect(screen.queryByText('09:00–10:15 · 녹음 없음')).toBeNull()
+  expect(screen.getByText('13:00–14:15 · 녹음 없음')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '12월 21일 녹음 올리기' }))
+  const sheetRows = screen.getByRole('dialog').querySelectorAll('li')
+  expect(sheetRows[0].textContent).toContain('운영체제')
+  expect(sheetRows[0].textContent).toContain('추천')
+  expect(sheetRows[1].textContent).toContain('database-systems')
+  expect(sheetRows[1].textContent).toContain('이날 수업 아님')
+})
