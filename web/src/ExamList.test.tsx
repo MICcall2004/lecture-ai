@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import ExamList from './ExamList.tsx'
+import ExamList, { documentLabel } from './ExamList.tsx'
 
 function jsonResponse(data: object) {
   return new Response(JSON.stringify(data), { status: 200 })
@@ -83,4 +83,19 @@ test('reloads every 3 seconds and stops after unmount', async () => {
   unmount()
   await vi.advanceTimersByTimeAsync(9000)
   expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+test('documentLabel formats note and exam urls', () => {
+  expect(documentLabel('/api/courses/os/lectures/2026-12-21-1/note')).toEqual({
+    tag: '강의노트',
+    name: '2026년 12월 21일',
+  })
+  expect(documentLabel('/api/courses/os/exams/exam')).toEqual({
+    tag: '시험자료',
+    name: '첫 시험자료',
+  })
+  expect(documentLabel('/api/courses/os/exams/exam-2026-12-27')).toEqual({
+    tag: '시험자료',
+    name: '12월 27일 시험자료',
+  })
 })
