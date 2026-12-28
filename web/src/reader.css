@@ -1,0 +1,11 @@
+.exam-view { color: var(--body); line-height: 1.75; overflow-wrap: anywhere; }
+.exam-view h3 { margin: 16px 0 6px; font-size: 17px; color: var(--ink); }
+.exam-view .term-card { border-bottom: 1px solid var(--line); }
+.exam-view .term-card small { font-size: 13px; font-weight: 500; color: var(--mut); }
+.exam-view .question { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 8px solid var(--soft); }
+.exam-view .question h3 { font-size: 14px; color: var(--acc); }
+.exam-view .answer-toggle { width: 100%; min-height: 50px; margin-bottom: 12px; border: 0; border-radius: 14px; background: var(--soft); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.exam-view ul, .exam-view ol { padding-left: 22px; }
+.exam-view table { display: block; overflow-x: auto; border-collapse: collapse; }
+.exam-view th, .exam-view td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.exam-view pre { overflow-x: auto; padding: 18px; border-radius: 18px; background: var(--soft); }
