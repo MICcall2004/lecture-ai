@@ -40,6 +40,7 @@ test('adds a course manually and sends PUT body on save', async () => {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      term: null,
       courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 2, start: '09:00', end: '10:15' }] }],
     }),
   })
@@ -64,6 +65,7 @@ test('loads saved timetable and saves edited title', async () => {
 
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
   expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    term: null,
     courses: [{ course: 'operating-systems', title: '운영체제론', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
   })
 })
@@ -99,6 +101,7 @@ test('adds a second slot and removes a course', async () => {
   fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
   expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    term: null,
     courses: [
       {
         course: 'os',
@@ -242,6 +245,7 @@ test('disables save when extracted course has empty folder name and saves once f
   fireEvent.click(saveButton)
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
   expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+    term: null,
     courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
   })
 })
@@ -315,6 +319,8 @@ test('disables file picker, form fields, and save button while reading timetable
   render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={onClose} />)
 
   await screen.findByDisplayValue('운영체제')
+  const termStartInput = screen.getByLabelText('학기 시작일') as HTMLInputElement
+  const termEndInput = screen.getByLabelText('학기 종료일') as HTMLInputElement
   const fileInput = screen.getByLabelText('사진으로 불러오기') as HTMLInputElement
   const saveButton = screen.getByRole('button', { name: '1과목 저장' }) as HTMLButtonElement
   const titleInput = screen.getByLabelText('과목 이름')
@@ -332,7 +338,7 @@ test('disables file picker, form fields, and save button while reading timetable
   expect(screen.getByText('시간표를 읽는 중…')).toBeTruthy()
   expect(fileInput.disabled).toBe(true)
   expect(saveButton.disabled).toBe(true)
-  for (const control of [titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
+  for (const control of [termStartInput, termEndInput, titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
     expect(control.matches(':disabled')).toBe(true)
   }
   expect(closeButton.disabled).toBe(false)
@@ -343,8 +349,129 @@ test('disables file picker, form fields, and save button while reading timetable
   resolveExtract()
   await waitFor(() => expect(saveButton.disabled).toBe(false))
   expect(fileInput.disabled).toBe(false)
-  for (const control of [titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
+  for (const control of [termStartInput, termEndInput, titleInput, folderInput, daySelect, startInput, endInput, addSlotButton, removeButton, addCourseButton]) {
     expect(control.matches(':disabled')).toBe(false)
   }
   expect(screen.queryByText('시간표를 읽는 중…')).toBeNull()
+})
+
+test('fills saved term into date inputs above photo upload and sends term in PUT body', async () => {
+  const saved = {
+    term: { start: '2026-09-01', end: '2026-12-19' },
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(saved))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={onSaved} onClose={() => {}} />)
+
+  const termStart = (await screen.findByLabelText('학기 시작일')) as HTMLInputElement
+  const termEnd = screen.getByLabelText('학기 종료일') as HTMLInputElement
+  const photoInput = screen.getByLabelText('사진으로 불러오기')
+  expect(termStart.type).toBe('date')
+  expect(termEnd.type).toBe('date')
+  expect(termStart.value).toBe('2026-09-01')
+  expect(termEnd.value).toBe('2026-12-19')
+  expect(termStart.compareDocumentPosition(photoInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(termEnd.compareDocumentPosition(photoInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  fireEvent.change(termEnd, { target: { value: '2026-12-22' } })
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    term: { start: '2026-09-01', end: '2026-12-22' },
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  })
+})
+
+test('sends term null when both term dates are cleared', async () => {
+  const saved = {
+    term: { start: '2026-09-01', end: '2026-12-19' },
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse({ term: null, courses: saved.courses }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={onSaved} onClose={() => {}} />)
+
+  const termStart = (await screen.findByLabelText('학기 시작일')) as HTMLInputElement
+  const termEnd = screen.getByLabelText('학기 종료일') as HTMLInputElement
+  fireEvent.change(termStart, { target: { value: '' } })
+  fireEvent.change(termEnd, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    term: null,
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  })
+})
+
+test('shows validation message and disables save when only one date is entered or end is before start', async () => {
+  const saved = {
+    term: null,
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(saved)))
+  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={() => {}} />)
+
+  const termStart = (await screen.findByLabelText('학기 시작일')) as HTMLInputElement
+  const termEnd = screen.getByLabelText('학기 종료일') as HTMLInputElement
+  const saveButton = screen.getByRole('button', { name: '1과목 저장' }) as HTMLButtonElement
+  expect(termStart.value).toBe('')
+  expect(termEnd.value).toBe('')
+  expect(saveButton.disabled).toBe(false)
+
+  fireEvent.change(termStart, { target: { value: '2026-09-01' } })
+  expect(saveButton.disabled).toBe(true)
+  expect(screen.getByRole('alert').textContent).toBe('학기 시작일과 종료일을 모두 입력해 주세요')
+
+  fireEvent.change(termEnd, { target: { value: '2026-08-31' } })
+  expect(saveButton.disabled).toBe(true)
+  expect(screen.getByRole('alert').textContent).toBe('학기 종료일은 시작일보다 빠를 수 없어요')
+
+  fireEvent.change(termEnd, { target: { value: '2026-09-01' } })
+  expect(saveButton.disabled).toBe(false)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('keeps term values after extracting timetable from photo', async () => {
+  const saved = {
+    term: { start: '2026-09-01', end: '2026-12-19' },
+    courses: [{ course: 'old', title: '이전 과목', slots: [{ day: 0, start: '09:00', end: '10:00' }] }],
+  }
+  const extracted = {
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 1, start: '10:30', end: '11:45' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(extracted))
+    .mockResolvedValueOnce(jsonResponse({ term: saved.term, courses: extracted.courses }))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={onSaved} onClose={() => {}} />)
+
+  const termStart = (await screen.findByLabelText('학기 시작일')) as HTMLInputElement
+  const termEnd = screen.getByLabelText('학기 종료일') as HTMLInputElement
+  const fileInput = screen.getByLabelText('사진으로 불러오기')
+  fireEvent.change(fileInput, { target: { files: [new File(['img'], 'tt.png', { type: 'image/png' })] } })
+
+  expect(await screen.findByDisplayValue('운영체제')).toBeTruthy()
+  expect(termStart.value).toBe('2026-09-01')
+  expect(termEnd.value).toBe('2026-12-19')
+
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+    term: { start: '2026-09-01', end: '2026-12-19' },
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 1, start: '10:30', end: '11:45' }] }],
+  })
 })
