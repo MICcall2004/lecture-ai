@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import threading
 
 from fastapi import FastAPI, Form, HTTPException, UploadFile
@@ -20,7 +21,9 @@ COURSE_NAME_PATTERN = r"^[a-z0-9-]+$"
 DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
 EXAM_NAME_PATTERN = re.compile(r"^exam(-\d{4}-\d{2}-\d{2}(-\d+)?)?$")
 LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
+TIMETABLE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+MAX_TIMETABLE_IMAGE_BYTES = 10 * 1024 * 1024
 WEB_DIST: Path = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
@@ -286,6 +289,30 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         data = body.model_dump()
         timetable.save_timetable(data_dir, data)
         return data
+
+    @app.post("/api/timetable/extract")
+    def extract_timetable(file: UploadFile) -> dict[str, object]:
+        ext = Path(file.filename or "").suffix.lower()
+        if ext not in TIMETABLE_IMAGE_EXTENSIONS:
+            raise HTTPException(status_code=400, detail="PNG 또는 JPEG 이미지 파일만 올릴 수 있습니다.")
+        if file.size is not None and file.size > MAX_TIMETABLE_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
+        data = file.file.read(MAX_TIMETABLE_IMAGE_BYTES + 1)
+        if len(data) > MAX_TIMETABLE_IMAGE_BYTES:
+            raise HTTPException(status_code=413, detail="파일 크기가 제한을 초과했습니다.")
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="timetable-", suffix=ext, delete=False) as tmp:
+                tmp_path = Path(tmp.name)
+                tmp.write(data)
+            try:
+                courses = timetable.extract_timetable(tmp_path)
+            except Exception:
+                raise HTTPException(status_code=502, detail="시간표 추출에 실패했습니다.")
+        finally:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+        return {"courses": courses}
 
     if (web_dist / "index.html").is_file():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")

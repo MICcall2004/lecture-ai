@@ -2,15 +2,32 @@
 
 import json
 from pathlib import Path
+import re
 import tempfile
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from lecture_ai import storage
+from lecture_ai.notes import llm
 
 COURSE_NAME_PATTERN = r"^[a-z0-9-]+$"
 TIME_PATTERN = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
 TIMETABLE_FILENAME = "timetable.json"
+TIMETABLE_PROMPT_PATH = Path(__file__).parent / "prompts" / "timetable.md"
+TIMETABLE_SCHEMA = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "course": {"type": "string"},
+            "day": {"type": "integer"},
+            "start": {"type": "string"},
+            "end": {"type": "string"},
+        },
+        "required": ["title", "course", "day", "start", "end"],
+    },
+}
 
 
 class Slot(BaseModel):
@@ -86,3 +103,48 @@ def save_timetable(data_dir: Path, timetable: dict) -> None:
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
         raise
+
+
+def parse_timetable(text: str) -> list[dict]:
+    """Gemini JSON 배열 응답에서 과목별 시간표 초안 목록을 추출한다."""
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(data, list):
+        return []
+    grouped: dict[str, dict] = {}
+    for raw in data:
+        if not isinstance(raw, dict):
+            continue
+        raw_title = raw.get("title")
+        if not isinstance(raw_title, str) or not raw_title.strip():
+            continue
+        title = raw_title.strip()
+        try:
+            slot = Slot.model_validate(
+                {"day": raw.get("day"), "start": raw.get("start"), "end": raw.get("end")}
+            ).model_dump()
+        except ValidationError:
+            continue
+        raw_course = raw.get("course")
+        course = (
+            raw_course
+            if isinstance(raw_course, str) and re.fullmatch(COURSE_NAME_PATTERN, raw_course)
+            else ""
+        )
+        entry = grouped.get(title)
+        if entry is None:
+            grouped[title] = {"course": course, "title": title, "slots": [slot]}
+        else:
+            if not entry["course"] and course:
+                entry["course"] = course
+            entry["slots"].append(slot)
+    return list(grouped.values())
+
+
+def extract_timetable(image_path: Path) -> list[dict]:
+    """시간표 사진에서 과목·요일·시간 초안 목록을 추출한다."""
+    prompt = TIMETABLE_PROMPT_PATH.read_text(encoding="utf-8")
+    raw = llm.generate_json(prompt, [image_path], TIMETABLE_SCHEMA)
+    return parse_timetable(raw)

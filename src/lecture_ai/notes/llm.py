@@ -5,6 +5,19 @@ from pathlib import Path
 
 MODEL = "gemini-4-hydrogen"
 IMAGE_MODEL = "gemini-nano-banana-3"
+MIME_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
+
+
+def _mime_type(path: Path) -> str:
+    mime = MIME_TYPES.get(path.suffix.lower())
+    if mime is None:
+        raise ValueError(f"지원하지 않는 파일 형식입니다: {path.suffix}")
+    return mime
 
 
 def _generate(prompt: str, documents: list[Path], config: dict | None = None) -> str:
@@ -13,11 +26,11 @@ def _generate(prompt: str, documents: list[Path], config: dict | None = None) ->
     client = genai.Client()
     contents: list[object] = []
     for doc in documents:
-        contents.append(f"다음 강의자료 PDF 파일명: {doc.name}")
+        mime = _mime_type(doc)
+        if mime == "application/pdf":
+            contents.append(f"다음 강의자료 PDF 파일명: {doc.name}")
         contents.append(
-            genai.types.Part.from_bytes(
-                data=doc.read_bytes(), mime_type="application/pdf"
-            )
+            genai.types.Part.from_bytes(data=doc.read_bytes(), mime_type=mime)
         )
     contents.append(prompt)
     kwargs = {"config": config} if config is not None else {}
@@ -33,7 +46,7 @@ def generate(prompt: str, documents: list[Path]) -> str:
 
 
 def generate_json(prompt: str, documents: list[Path], schema: dict) -> str:
-    """Gemini에 지시문·PDF·JSON 스키마를 보내 JSON 문자열을 반환한다."""
+    """Gemini에 지시문·문서·JSON 스키마를 보내 JSON 문자열을 반환한다."""
     return _generate(
         prompt,
         documents,
