@@ -133,3 +133,57 @@ test('stays on the tab and shows message when POST fails', async () => {
   expect(screen.queryByText('아직 시험자료가 없어요')).toBeNull()
   expect(screen.getByRole('button', { name: '강의 2' }).getAttribute('aria-pressed')).toBe('true')
 })
+
+test('passes openPath to mark the open lecture or exam row', async () => {
+  const lectures = [
+    { id: '2026-12-01-1', date: '2026-12-01', title: '첫 강의', status: 'done', error: null },
+    { id: '2026-12-02-1', date: '2026-12-02', title: '둘째 강의', status: 'done', error: null },
+  ]
+  const exams = [{ name: 'exam-2026-12-28', status: 'done', error: null }]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      if (url === '/api/summary') return Promise.resolve(jsonResponse(summaries))
+      if (url === `${courseUrl}/lectures`) return Promise.resolve(jsonResponse(lectures))
+      if (url === `${courseUrl}/exams`) return Promise.resolve(jsonResponse(exams))
+      return Promise.resolve(jsonResponse([]))
+    }),
+  )
+  const { rerender } = render(
+    <CoursePage
+      course="영어"
+      tab="lectures"
+      onTab={() => {}}
+      onBack={() => {}}
+      onOpen={() => {}}
+      openPath="lectures/2026-12-01-1/note"
+    />,
+  )
+
+  expect((await screen.findByRole('button', { name: '첫 강의' })).getAttribute('aria-current')).toBe('true')
+  expect(screen.getByRole('button', { name: '둘째 강의' }).hasAttribute('aria-current')).toBe(false)
+
+  rerender(
+    <CoursePage
+      course="영어"
+      tab="exams"
+      onTab={() => {}}
+      onBack={() => {}}
+      onOpen={() => {}}
+      openPath="exams/exam-2026-12-28"
+    />,
+  )
+  expect((await screen.findByRole('button', { name: '12월 28일 시험자료' })).getAttribute('aria-current')).toBe('true')
+
+  rerender(
+    <CoursePage
+      course="영어"
+      tab="exams"
+      onTab={() => {}}
+      onBack={() => {}}
+      onOpen={() => {}}
+      openPath=""
+    />,
+  )
+  expect(screen.getByRole('button', { name: '12월 28일 시험자료' }).hasAttribute('aria-current')).toBe(false)
+})

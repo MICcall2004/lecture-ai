@@ -54,9 +54,11 @@ function LectureStatus({ lecture }: { lecture: Lecture }) {
 export default function LectureList({
   course,
   onOpen,
+  openPath = '',
 }: {
   course: string
   onOpen: (lectureId: string) => void
+  openPath?: string
 }) {
   const initialLectures: Lecture[] = []
   const initialRetrying: string[] = []
@@ -130,7 +132,14 @@ export default function LectureList({
                   <LectureDate date={lecture.date} status={lecture.status} />
                   <div>
                     {lecture.status === 'done' ? (
-                      <button type="button" className="row-btn" onClick={() => onOpen(lecture.id)}>{title}</button>
+                      <button
+                        type="button"
+                        className="row-btn"
+                        aria-current={openPath === `lectures/${encodeURIComponent(lecture.id)}/note` || undefined}
+                        onClick={() => onOpen(lecture.id)}
+                      >
+                        {title}
+                      </button>
                     ) : (
                       <b>{title}</b>
                     )}

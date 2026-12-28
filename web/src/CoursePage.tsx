@@ -12,12 +12,14 @@ export default function CoursePage({
   onTab,
   onBack,
   onOpen,
+  openPath = '',
 }: {
   course: string
   tab: string
   onTab: (tab: string) => void
   onBack: () => void
   onOpen: (path: string) => void
+  openPath?: string
 }) {
   const initialSummaries: Summary[] = []
   const [summaries, setSummaries] = useState(initialSummaries)
@@ -111,6 +113,7 @@ export default function CoursePage({
         <LectureList
           course={course}
           onOpen={(id) => onOpen(`lectures/${encodeURIComponent(id)}/note`)}
+          openPath={openPath}
         />
       )}
       {tab === 'materials' && <MaterialList course={course} />}
@@ -119,6 +122,7 @@ export default function CoursePage({
           key={createdCount}
           course={course}
           onOpen={(name) => onOpen(`exams/${encodeURIComponent(name)}`)}
+          openPath={openPath}
         />
       )}
       {tab === 'exams' && createButton('cta')}

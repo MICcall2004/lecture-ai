@@ -99,3 +99,23 @@ test('documentLabel formats note and exam urls', () => {
     name: '12월 27일 시험자료',
   })
 })
+
+test('marks only the open exam row button with aria-current and none when openPath is empty', async () => {
+  const exams = [
+    { name: 'exam-2026-12-28', status: 'done', error: null },
+    { name: 'exam-2026-12-28-2', status: 'done', error: null },
+  ]
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(exams))))
+  const { rerender } = render(
+    <ExamList course="os" onOpen={() => {}} openPath="exams/exam-2026-12-28" />,
+  )
+
+  const openButton = await screen.findByRole('button', { name: '12월 28일 시험자료' })
+  const otherButton = screen.getByRole('button', { name: '12월 28일 시험자료 2' })
+  expect(openButton.getAttribute('aria-current')).toBe('true')
+  expect(otherButton.hasAttribute('aria-current')).toBe(false)
+
+  rerender(<ExamList course="os" onOpen={() => {}} openPath="" />)
+  expect(openButton.hasAttribute('aria-current')).toBe(false)
+  expect(otherButton.hasAttribute('aria-current')).toBe(false)
+})
