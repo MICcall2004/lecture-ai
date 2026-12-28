@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import FileUpload from './FileUpload.tsx'
+import NewCourseForm from './NewCourseForm.tsx'
 import './sheet.css'
 
 function uploadErrorMessage(status: number) {
@@ -21,33 +22,8 @@ export default function UploadSheet({
 }) {
   const initialCreated: string[] = []
   const [created, setCreated] = useState(initialCreated)
-  const [formOpen, setFormOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [createError, setCreateError] = useState('')
   const names = [...new Set([...courses, ...created])].sort()
   const [, month, day] = date.split('-')
-
-  async function createCourse() {
-    setCreateError('')
-    try {
-      const res = await fetch('/api/courses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      })
-      if (res.status === 201) {
-        setCreated((prev) => [...prev, name])
-        setName('')
-        setFormOpen(false)
-      } else {
-        setCreateError(
-          res.status === 422 ? '영문 소문자, 숫자, -만 쓸 수 있어요' : '과목을 만들지 못했어요',
-        )
-      }
-    } catch {
-      setCreateError('과목을 만들지 못했어요')
-    }
-  }
 
   return (
     <div className="sheet" role="dialog" aria-labelledby="sheet-title">
@@ -76,37 +52,7 @@ export default function UploadSheet({
             </li>
           ))}
         </ul>
-        {formOpen ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              createCourse()
-            }}
-          >
-            <label htmlFor="sheet-new-course">새 과목</label>
-            <input
-              id="sheet-new-course"
-              className="input"
-              type="text"
-              autoCapitalize="none"
-              placeholder="예: linear-algebra"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-            {createError && (
-              <p className="course-error" role="alert">
-                {createError}
-              </p>
-            )}
-            <button type="submit" className="cta">
-              만들기
-            </button>
-          </form>
-        ) : (
-          <button type="button" className="new-course" onClick={() => setFormOpen(true)}>
-            + 새 과목 추가하기
-          </button>
-        )}
+        <NewCourseForm onCreated={(name) => setCreated((prev) => [...prev, name])} />
       </section>
     </div>
   )
