@@ -177,3 +177,154 @@ test('keeps inputs on save failure and closes only with close button', async () 
   fireEvent.click(screen.getByRole('button', { name: '닫기' }))
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+test('extracts courses from photo, replaces list without calling PUT, and resets file input', async () => {
+  const saved = {
+    courses: [{ course: 'old', title: '이전 과목', slots: [{ day: 0, start: '09:00', end: '10:00' }] }],
+  }
+  const extracted = {
+    courses: [
+      { course: 'os', title: '운영체제', slots: [{ day: 1, start: '10:30', end: '11:45' }] },
+      { course: 'db', title: '데이터베이스', slots: [{ day: 3, start: '13:00', end: '14:15' }] },
+    ],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(extracted))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={onSaved} onClose={() => {}} />)
+
+  await screen.findByDisplayValue('이전 과목')
+  const fileInput = screen.getByLabelText('사진으로 불러오기') as HTMLInputElement
+  expect(fileInput.accept).toBe('image/png,image/jpeg')
+
+  const file = new File(['img'], 'timetable.png', { type: 'image/png' })
+  fireEvent.change(fileInput, { target: { files: [file] } })
+
+  expect(await screen.findByDisplayValue('운영체제')).toBeTruthy()
+  expect(screen.getByDisplayValue('데이터베이스')).toBeTruthy()
+  expect(screen.queryByDisplayValue('이전 과목')).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  const [url, init] = fetchMock.mock.calls[1]
+  expect(url).toBe('/api/timetable/extract')
+  expect(init.method).toBe('POST')
+  expect(init.body.get('file')).toBe(file)
+  expect(onSaved).not.toHaveBeenCalled()
+  await waitFor(() => expect(fileInput.value).toBe(''))
+})
+
+test('disables save when extracted course has empty folder name and saves once filled', async () => {
+  const extracted = {
+    courses: [{ course: '', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse({ courses: [] }))
+    .mockResolvedValueOnce(jsonResponse(extracted))
+    .mockResolvedValueOnce(jsonResponse(extracted))
+  vi.stubGlobal('fetch', fetchMock)
+  const onSaved = vi.fn()
+  render(<TimetableEditor courses={[]} onSaved={onSaved} onClose={() => {}} />)
+
+  const fileInput = await screen.findByLabelText('사진으로 불러오기')
+  const file = new File(['img'], 'timetable.jpg', { type: 'image/jpeg' })
+  fireEvent.change(fileInput, { target: { files: [file] } })
+
+  expect(await screen.findByDisplayValue('운영체제')).toBeTruthy()
+  const saveButton = screen.getByRole('button', { name: '1과목 저장' }) as HTMLButtonElement
+  expect(saveButton.disabled).toBe(true)
+
+  fireEvent.change(screen.getByLabelText('폴더 이름'), { target: { value: 'operating-systems' } })
+  expect(saveButton.disabled).toBe(false)
+
+  fireEvent.click(saveButton)
+  await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+    courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  })
+})
+
+test('shows errors on 502, 400, 413, keeps existing list, and allows manual add', async () => {
+  const saved = {
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(new Response('', { status: 502 }))
+    .mockResolvedValueOnce(new Response('', { status: 400 }))
+    .mockResolvedValueOnce(new Response('', { status: 413 }))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={() => {}} />)
+
+  await screen.findByDisplayValue('운영체제')
+  const fileInput = screen.getByLabelText('사진으로 불러오기')
+  const file = new File(['img'], 'timetable.png', { type: 'image/png' })
+
+  fireEvent.change(fileInput, { target: { files: [file] } })
+  expect((await screen.findByRole('alert')).textContent).toBe('시간표를 읽지 못했어요')
+  expect(screen.getByDisplayValue('운영체제')).toBeTruthy()
+
+  fireEvent.change(fileInput, { target: { files: [file] } })
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('png, jpg 사진만 올릴 수 있어요'))
+
+  fireEvent.change(fileInput, { target: { files: [file] } })
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('사진이 너무 커요(10MB까지)'))
+
+  fireEvent.click(screen.getByRole('button', { name: '＋ 과목 직접 추가' }))
+  expect(screen.getAllByLabelText('과목 이름')).toHaveLength(2)
+})
+
+test('keeps existing list and shows error when photo extraction returns empty courses', async () => {
+  const saved = {
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse({ courses: [] }))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={() => {}} />)
+
+  await screen.findByDisplayValue('운영체제')
+  const fileInput = screen.getByLabelText('사진으로 불러오기')
+  fireEvent.change(fileInput, { target: { files: [new File(['img'], 'empty.png', { type: 'image/png' })] } })
+
+  expect((await screen.findByRole('alert')).textContent).toBe('시간표를 읽지 못했어요')
+  expect(screen.getByDisplayValue('운영체제')).toBeTruthy()
+})
+
+test('disables file picker and save button while reading timetable photo', async () => {
+  const saved = {
+    courses: [{ course: 'os', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  let resolveExtract = () => {}
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveExtract = () => resolve(jsonResponse(saved))
+        }),
+    )
+  vi.stubGlobal('fetch', fetchMock)
+  render(<TimetableEditor courses={[]} onSaved={() => {}} onClose={() => {}} />)
+
+  await screen.findByDisplayValue('운영체제')
+  const fileInput = screen.getByLabelText('사진으로 불러오기') as HTMLInputElement
+  const saveButton = screen.getByRole('button', { name: '1과목 저장' }) as HTMLButtonElement
+  expect(saveButton.disabled).toBe(false)
+
+  fireEvent.change(fileInput, { target: { files: [new File(['img'], 'tt.png', { type: 'image/png' })] } })
+  expect(screen.getByText('시간표를 읽는 중…')).toBeTruthy()
+  expect(fileInput.disabled).toBe(true)
+  expect(saveButton.disabled).toBe(true)
+
+  resolveExtract()
+  await waitFor(() => expect(saveButton.disabled).toBe(false))
+  expect(fileInput.disabled).toBe(false)
+  expect(screen.queryByText('시간표를 읽는 중…')).toBeNull()
+})

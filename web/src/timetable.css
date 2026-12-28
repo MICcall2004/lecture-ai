@@ -3,6 +3,11 @@
 .tt-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .tt-head h3 { margin: 0; }
 .tt-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.tt-photo { position: relative; border-radius: 14px; }
+.tt-photo label { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px; background: var(--tint); color: var(--acct); font-size: 15px; font-weight: 700; cursor: pointer; }
+.tt-photo input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
+.tt-photo:focus-within { outline: 2px solid var(--acc); outline-offset: -2px; }
+.tt-photo:has(input:disabled) label { opacity: 0.5; cursor: not-allowed; }
 .tt-msg { margin: 8px 0; text-align: center; font-size: 14px; color: var(--mut); }
 .tt-card { padding: 12px; border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
 .tt-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--mut); }
