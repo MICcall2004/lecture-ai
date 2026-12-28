@@ -146,3 +146,31 @@ test('formats spring term and previous-year fall term for January and February',
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(screen.getByText('2025 가을학기')).toBeTruthy()
 })
+
+test('opens TimetableEditor from timetable button and reloads summary after save', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  const saved = {
+    courses: [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
+  }
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(saved))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '시간표' }))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '1과목 저장' }))
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(4)
+  expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/summary')
+})

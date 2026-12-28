@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
+import TimetableEditor from './TimetableEditor.tsx'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
 
@@ -38,6 +39,7 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
   const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [timetableOpen, setTimetableOpen] = useState(false)
   const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
@@ -102,7 +104,10 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
         </section>
       )}
       <section className="card courses">
-        <div className="ch"><h3>내 과목</h3><small>{summary.length}개</small></div>
+        <div className="ch">
+          <div><h3>내 과목</h3><small>{summary.length}개</small></div>
+          <button type="button" className="mini" onClick={() => setTimetableOpen(true)}>시간표</button>
+        </div>
         {!loaded && !loadFailed && <p className="empty">불러오는 중…</p>}
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
@@ -123,6 +128,9 @@ export default function Home({ onOpenCourse, onOpenLecture }: {
       {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {sheetOpen && selected && (
         <UploadSheet date={selected} courses={summary.map((course) => course.name)} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
+      )}
+      {timetableOpen && (
+        <TimetableEditor courses={summary.map((course) => course.name)} onClose={() => setTimetableOpen(false)} onSaved={() => { setTimetableOpen(false); setReloadCount((count) => count + 1) }} />
       )}
     </div>
   )
