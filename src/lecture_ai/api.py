@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from lecture_ai import jobs, storage
+from lecture_ai import jobs, storage, timetable
 from lecture_ai.notes.generate import note_title
 from lecture_ai.storage import DEFAULT_DATA_DIR
 
@@ -276,6 +276,16 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
             }
             for course in list_courses()
         ]
+
+    @app.get("/api/timetable")
+    def get_timetable() -> dict[str, object]:
+        return timetable.load_timetable(data_dir)
+
+    @app.put("/api/timetable")
+    def put_timetable(body: timetable.Timetable) -> dict[str, object]:
+        data = body.model_dump()
+        timetable.save_timetable(data_dir, data)
+        return data
 
     if (web_dist / "index.html").is_file():
         app.mount("/", StaticFiles(directory=web_dist, html=True), name="web")
