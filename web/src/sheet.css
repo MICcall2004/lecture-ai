@@ -3,12 +3,14 @@
 .sheet section { position: relative; width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; padding: 22px 20px 16px; border-radius: 30px; background: var(--sur); }
 .sheet h3 { margin: 0 0 6px; font-size: 19px; }
 .sheet .rows li { position: relative; }
+.sheet .rows li.other .sq { background: var(--soft); color: var(--mut); }
 .sheet .rows li::after { content: "›" / ""; color: var(--mut); font-size: 22px; }
 .sheet .rows li:focus-within { outline: 2px solid var(--acc); border-radius: 14px; }
 .sheet .upload { position: static; margin: 0; outline: 0; }
-.sheet .upload label { display: block; min-height: 0; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.sheet .upload label { display: block; min-height: 0; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .sheet .upload label::after { content: ""; position: absolute; inset: 0; }
 .sheet .upload input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; pointer-events: none; }
+.sheet .rows small { margin-top: 2px; }
 .sheet .rows .course-status, .sheet .rows .course-error { margin: 4px 0 0; font-size: 13px; }
 .sheet .new-course { width: 100%; min-height: 50px; margin-top: 8px; border: 0; border-radius: 14px; background: var(--tint); color: var(--acct); font: inherit; font-weight: 700; cursor: pointer; }
 .sheet form { margin-top: 14px; }
