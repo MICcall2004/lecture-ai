@@ -25,7 +25,7 @@ function stubFetch(postExam: () => Promise<Response>, getSummary: () => Response
 
 function Page({ firstTab }: { firstTab: string }) {
   const [tab, setTab] = useState(firstTab)
-  return <CoursePage course="영어" tab={tab} onTab={setTab} onBack={() => {}} onOpen={() => {}} />
+  return <CoursePage course="영어" tab={tab} onTab={setTab} onBack={() => {}} onOpen={() => {}} onDeleted={() => {}} />
 }
 
 afterEach(() => {
@@ -157,6 +157,7 @@ test('passes openPath to mark the open lecture or exam row', async () => {
       onBack={() => {}}
       onOpen={() => {}}
       openPath="lectures/2026-12-01-1/note"
+      onDeleted={() => {}}
     />,
   )
 
@@ -171,6 +172,7 @@ test('passes openPath to mark the open lecture or exam row', async () => {
       onBack={() => {}}
       onOpen={() => {}}
       openPath="exams/exam-2026-12-28"
+      onDeleted={() => {}}
     />,
   )
   expect((await screen.findByRole('button', { name: '12월 28일 시험자료' })).getAttribute('aria-current')).toBe('true')
@@ -183,6 +185,7 @@ test('passes openPath to mark the open lecture or exam row', async () => {
       onBack={() => {}}
       onOpen={() => {}}
       openPath=""
+      onDeleted={() => {}}
     />,
   )
   expect(screen.getByRole('button', { name: '12월 28일 시험자료' }).hasAttribute('aria-current')).toBe(false)
@@ -190,7 +193,7 @@ test('passes openPath to mark the open lecture or exam row', async () => {
 
 test('shows label as heading while keeping folder name in API requests', async () => {
   const fetchMock = stubFetch(vi.fn(), () => jsonResponse(summaries))
-  render(<CoursePage course="ml" label="기계학습" tab="lectures" onTab={() => {}} onBack={() => {}} onOpen={() => {}} />)
+  render(<CoursePage course="ml" label="기계학습" tab="lectures" onTab={() => {}} onBack={() => {}} onOpen={() => {}} onDeleted={() => {}} />)
 
   expect(screen.getByRole('heading', { name: '기계학습' })).toBeTruthy()
   expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
@@ -262,6 +265,7 @@ test('closes open lecture via onOpen empty string when deleted in CoursePage', a
       onBack={() => {}}
       onOpen={onOpen}
       openPath="lectures/2026-12-01-1/note"
+      onDeleted={() => {}}
     />,
   )
 

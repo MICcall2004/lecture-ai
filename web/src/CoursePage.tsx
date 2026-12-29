@@ -15,7 +15,7 @@ export default function CoursePage({
   onBack,
   onOpen,
   openPath = '',
-  onDeleted = () => {},
+  onDeleted,
 }: {
   course: string
   label?: string
@@ -24,7 +24,7 @@ export default function CoursePage({
   onBack: () => void
   onOpen: (path: string) => void
   openPath?: string
-  onDeleted?: () => void
+  onDeleted: () => void
 }) {
   const initialSummaries: Summary[] = []
   const [summaries, setSummaries] = useState(initialSummaries)
