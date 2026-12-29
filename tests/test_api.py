@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from lecture_ai import api, jobs, storage
+from lecture_ai import api, jobs, storage, timetable
 from lecture_ai.api import create_app
 
 
@@ -546,3 +546,249 @@ def test_summary_returns_courses_with_lectures_and_counts(tmp_path: Path) -> Non
         },
     ]
     assert client.get("/api/courses").json() == ["ml", "os"]
+
+
+def _trash_stamps(data_dir: Path) -> list[Path]:
+    trash = data_dir / ".trash"
+    return sorted(trash.iterdir()) if trash.is_dir() else []
+
+
+def test_delete_lecture_moves_files_to_trash_and_clears_jobs(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"a1")
+    (data_dir / "os" / "transcripts" / "2026-12-25-1.json").write_text("{}", encoding="utf-8")
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text("# 1강", encoding="utf-8")
+    (data_dir / "os" / "audio" / "intro.m4a").write_bytes(b"intro")
+    (data_dir / "os" / "audio" / "2026-12-25-2.m4a").write_bytes(b"a2")
+    (data_dir / "os" / "notes" / "2026-12-25-2.md").write_text("# 2강", encoding="utf-8")
+
+    job1 = jobs.add_job("os", "lecture", "2026-12-25-1", db_path=db_path)
+    jobs.set_status(job1, "done", db_path=db_path)
+    job2 = jobs.add_job("os", "lecture", "2026-12-25-2", db_path=db_path)
+    jobs.set_status(job2, "done", db_path=db_path)
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/os/lectures/2026-12-25-1")
+    assert res.status_code == 204
+    assert res.content == b""
+
+    stamps = _trash_stamps(data_dir)
+    assert len(stamps) == 1
+    assert (stamps[0] / "os" / "audio" / "2026-12-25-1.m4a").read_bytes() == b"a1"
+    assert (stamps[0] / "os" / "transcripts" / "2026-12-25-1.json").read_text(encoding="utf-8") == "{}"
+    assert (stamps[0] / "os" / "notes" / "2026-12-25-1.md").read_text(encoding="utf-8") == "# 1강"
+    assert not (data_dir / "os" / "audio" / "2026-12-25-1.m4a").exists()
+    assert not (data_dir / "os" / "transcripts" / "2026-12-25-1.json").exists()
+    assert not (data_dir / "os" / "notes" / "2026-12-25-1.md").exists()
+
+    remaining_jobs = jobs.list_jobs("os", db_path=db_path)
+    assert [j["target"] for j in remaining_jobs] == ["2026-12-25-2"]
+
+    assert [item["id"] for item in client.get("/api/courses/os/lectures").json()] == [
+        "intro",
+        "2026-12-25-2",
+    ]
+    assert (data_dir / "os" / "audio" / "2026-12-25-2.m4a").is_file()
+    assert (data_dir / "os" / "notes" / "2026-12-25-2.md").is_file()
+
+    non_date_res = client.delete("/api/courses/os/lectures/intro")
+    assert non_date_res.status_code == 204
+    assert [item["id"] for item in client.get("/api/courses/os/lectures").json()] == [
+        "2026-12-25-2",
+    ]
+
+
+def test_delete_exam_moves_all_artifacts_and_deletes_failed_job_only_exam(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "os" / "exam.md").write_text("# 시험", encoding="utf-8")
+    img_dir = data_dir / "os" / "exam_images" / "exam"
+    img_dir.mkdir(parents=True)
+    (img_dir / "1.jpg").write_bytes(b"img")
+    quiz_dir = data_dir / "os" / "exam_quizzes"
+    quiz_dir.mkdir()
+    (quiz_dir / "exam.json").write_text("[]", encoding="utf-8")
+    done_id = jobs.add_job("os", "exam", "exam", db_path=db_path)
+    jobs.set_status(done_id, "done", db_path=db_path)
+
+    failed_id = jobs.add_job("os", "exam", "exam-2026-12-27", db_path=db_path)
+    jobs.set_status(failed_id, "failed", error="LLM 실패", db_path=db_path)
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/os/exams/exam")
+    assert res.status_code == 204
+    stamps = _trash_stamps(data_dir)
+    assert len(stamps) == 1
+    assert (stamps[0] / "os" / "exam.md").read_text(encoding="utf-8") == "# 시험"
+    assert (stamps[0] / "os" / "exam_images" / "exam" / "1.jpg").read_bytes() == b"img"
+    assert (stamps[0] / "os" / "exam_quizzes" / "exam.json").read_text(encoding="utf-8") == "[]"
+    assert not (data_dir / "os" / "exam.md").exists()
+    assert not img_dir.exists()
+    assert not (quiz_dir / "exam.json").exists()
+    assert [item["name"] for item in client.get("/api/courses/os/exams").json()] == [
+        "exam-2026-12-27",
+    ]
+
+    failed_res = client.delete("/api/courses/os/exams/exam-2026-12-27")
+    assert failed_res.status_code == 204
+    assert client.get("/api/courses/os/exams").json() == []
+    assert jobs.list_jobs("os", db_path=db_path) == []
+
+
+def test_delete_material_moves_only_target_pdf(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "materials" / "week1.pdf").write_bytes(b"%PDF-1")
+    (data_dir / "os" / "materials" / "week2.pdf").write_bytes(b"%PDF-2")
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/os/materials/week1.pdf")
+    assert res.status_code == 204
+    stamps = _trash_stamps(data_dir)
+    assert len(stamps) == 1
+    assert (stamps[0] / "os" / "materials" / "week1.pdf").read_bytes() == b"%PDF-1"
+    assert not (data_dir / "os" / "materials" / "week1.pdf").exists()
+    assert (data_dir / "os" / "materials" / "week2.pdf").read_bytes() == b"%PDF-2"
+    assert client.get("/api/courses/os/materials").json() == ["week2.pdf"]
+
+
+def test_delete_course_hides_trash_updates_timetable_and_allows_clean_recreate(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    storage.ensure_course_dirs("ml", data_dir)
+    storage.ensure_course_dirs("extra", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"a")
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text("# 노트", encoding="utf-8")
+    (data_dir / "os" / "exam.md").write_text("# 시험", encoding="utf-8")
+    lecture_job = jobs.add_job("os", "lecture", "2026-12-25-1", db_path=db_path)
+    jobs.set_status(lecture_job, "done", db_path=db_path)
+    exam_job = jobs.add_job("os", "exam", "exam", db_path=db_path)
+    jobs.set_status(exam_job, "failed", error="err", db_path=db_path)
+
+    timetable.save_timetable(
+        data_dir,
+        {
+            "courses": [
+                {
+                    "course": "os",
+                    "title": "운영체제",
+                    "slots": [{"day": 0, "start": "09:00", "end": "10:30"}],
+                },
+                {
+                    "course": "ml",
+                    "title": "기계학습",
+                    "slots": [{"day": 1, "start": "11:00", "end": "12:30"}],
+                },
+            ],
+            "term": {"start": "2026-09-01", "end": "2026-12-20"},
+        },
+    )
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/os")
+    assert res.status_code == 204
+    assert not (data_dir / "os").exists()
+    assert client.get("/api/courses").json() == ["extra", "ml"]
+    assert client.get("/api/courses/.trash/lectures").status_code == 404
+    assert client.get("/api/timetable").json() == {
+        "courses": [
+            {
+                "course": "ml",
+                "title": "기계학습",
+                "slots": [{"day": 1, "start": "11:00", "end": "12:30"}],
+            }
+        ],
+        "term": {"start": "2026-09-01", "end": "2026-12-20"},
+    }
+
+    recreate = client.post("/api/courses", json={"name": "os"})
+    assert recreate.status_code == 201
+    assert client.get("/api/courses/os/lectures").json() == []
+    assert client.get("/api/courses/os/exams").json() == []
+
+
+def test_delete_course_without_timetable_entry_does_not_create_timetable(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/os")
+    assert res.status_code == 204
+    assert not (data_dir / "timetable.json").exists()
+
+
+@pytest.mark.parametrize("status", ["queued", "transcribing", "writing_notes", "writing_exam"])
+def test_delete_returns_409_when_course_has_active_job(tmp_path: Path, status: str) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"a")
+    (data_dir / "os" / "materials" / "week1.pdf").write_bytes(b"%PDF")
+    (data_dir / "os" / "exam.md").write_text("# 시험", encoding="utf-8")
+    job_id = jobs.add_job("os", "exam", "exam-2026-12-27", db_path=db_path)
+    if status != "queued":
+        jobs.set_status(job_id, status, db_path=db_path)
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    for url in (
+        "/api/courses/os/lectures/2026-12-25-1",
+        "/api/courses/os/materials/week1.pdf",
+        "/api/courses/os/exams/exam",
+        "/api/courses/os",
+    ):
+        res = client.delete(url)
+        assert res.status_code == 409
+        assert res.json()["detail"]
+
+    assert not (data_dir / ".trash").exists()
+    assert (data_dir / "os" / "audio" / "2026-12-25-1.m4a").is_file()
+    assert (data_dir / "os" / "materials" / "week1.pdf").is_file()
+    assert (data_dir / "os" / "exam.md").is_file()
+
+
+def test_delete_missing_and_traversal_or_hidden_names_returns_404_or_405(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / ".trash").mkdir()
+    (data_dir / ".trash" / "keep.txt").write_text("keep", encoding="utf-8")
+    (data_dir / "os" / "audio" / ".DS_Store").write_bytes(b"")
+    (data_dir / "os" / "materials" / ".hidden.pdf").write_bytes(b"%PDF")
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    for url in (
+        "/api/courses/missing",
+        "/api/courses/.trash",
+        "/api/courses/%2e%2e",
+        "/api/courses/os/lectures/missing",
+        "/api/courses/os/lectures/%2e%2e",
+        "/api/courses/os/lectures/.DS_Store",
+        "/api/courses/os/materials/missing.pdf",
+        "/api/courses/os/materials/%2e%2e",
+        "/api/courses/os/materials/.hidden.pdf",
+        "/api/courses/os/exams/missing",
+        "/api/courses/os/exams/%2e%2e",
+        "/api/courses/os/exams/.trash",
+    ):
+        res = client.delete(url)
+        assert res.status_code in {404, 405}, f"{url} -> {res.status_code}"
+
+    assert (data_dir / ".trash" / "keep.txt").read_text(encoding="utf-8") == "keep"
+    assert list((data_dir / ".trash").iterdir()) == [data_dir / ".trash" / "keep.txt"]
+    assert (data_dir / "os" / "audio" / ".DS_Store").is_file()
+    assert (data_dir / "os" / "materials" / ".hidden.pdf").is_file()

@@ -89,3 +89,25 @@ def list_jobs(course: str, db_path: Path = DEFAULT_DB_PATH) -> list[dict]:
             (course,),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def delete_jobs(
+    course: str,
+    kind: str | None = None,
+    target: str | None = None,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> None:
+    """조건에 맞는 작업 기록을 삭제한다."""
+    if not db_path.exists():
+        return
+    clauses = ["course = ?"]
+    params: list[str] = [course]
+    if kind is not None:
+        clauses.append("kind = ?")
+        params.append(kind)
+    if target is not None:
+        clauses.append("target = ?")
+        params.append(target)
+    with closing(_connect(db_path)) as conn:
+        conn.execute(f"DELETE FROM jobs WHERE {' AND '.join(clauses)}", params)
+        conn.commit()

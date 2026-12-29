@@ -10,6 +10,7 @@ from lecture_ai.storage import (
     course_dir,
     ensure_course_dirs,
     get_dir,
+    move_to_trash,
 )
 
 
@@ -72,3 +73,32 @@ def test_invalid_course_raises_value_error(tmp_path: Path, bad_course: str):
         get_dir(bad_course, "audio", data_dir=tmp_path)
     with pytest.raises(ValueError):
         ensure_course_dirs(bad_course, data_dir=tmp_path)
+
+
+def test_move_to_trash_preserves_relative_paths_and_skips_missing(tmp_path: Path):
+    data_dir = tmp_path / "data"
+    ensure_course_dirs("os", data_dir)
+    audio = data_dir / "os" / "audio" / "2026-12-25-1.m4a"
+    audio.write_bytes(b"sound")
+    img_dir = data_dir / "os" / "exam_images" / "exam"
+    img_dir.mkdir(parents=True)
+    (img_dir / "1.jpg").write_bytes(b"jpg")
+    missing = data_dir / "os" / "notes" / "missing.md"
+
+    move_to_trash([audio, img_dir, missing], data_dir)
+
+    assert not audio.exists()
+    assert not img_dir.exists()
+    stamps = list((data_dir / ".trash").iterdir())
+    assert len(stamps) == 1
+    assert (stamps[0] / "os" / "audio" / "2026-12-25-1.m4a").read_bytes() == b"sound"
+    assert (stamps[0] / "os" / "exam_images" / "exam" / "1.jpg").read_bytes() == b"jpg"
+
+
+def test_move_to_trash_does_not_create_trash_when_all_missing(tmp_path: Path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+
+    move_to_trash([data_dir / "missing.md"], data_dir)
+
+    assert not (data_dir / ".trash").exists()
