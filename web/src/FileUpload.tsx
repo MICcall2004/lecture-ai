@@ -1,5 +1,11 @@
 import { useState } from 'react'
 
+export function lectureUploadError(status: number): string {
+  if (status === 400) return '지원하지 않는 파일 형식이에요'
+  if (status === 413) return '파일이 너무 커요(500MB까지)'
+  return '올리지 못했어요'
+}
+
 export default function FileUpload({
   id,
   label,

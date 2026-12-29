@@ -1,14 +1,8 @@
 import { useState } from 'react'
-import FileUpload from './FileUpload.tsx'
+import FileUpload, { lectureUploadError } from './FileUpload.tsx'
 import NewCourseForm from './NewCourseForm.tsx'
 import { courseColor, courseLabel, type Entry } from './timetable.ts'
 import './sheet.css'
-
-function uploadErrorMessage(status: number) {
-  if (status === 400) return '지원하지 않는 파일 형식이에요'
-  if (status === 413) return '파일이 너무 커요(500MB까지)'
-  return '올리지 못했어요'
-}
 
 export default function UploadSheet({
   date,
@@ -77,7 +71,7 @@ export default function UploadSheet({
                     accept=".m4a,.mp3,.wav,.aac,.webm"
                     url={`/api/courses/${encodeURIComponent(item.course)}/lectures`}
                     date={date}
-                    errorMessage={uploadErrorMessage}
+                    errorMessage={lectureUploadError}
                     onUploaded={onUploaded}
                   />
                   {item.meta && <small>{item.meta}</small>}

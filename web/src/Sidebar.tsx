@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import DeleteButton from './DeleteButton.tsx'
+import DeleteButton, { trashIcon } from './DeleteButton.tsx'
 import NewCourseForm from './NewCourseForm.tsx'
 import { courseColor, courseLabel, type Entry } from './timetable.ts'
 import { useSummary } from './useSummary.ts'
-
-const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 
 export default function Sidebar({ course, entries = [], onHome, onOpenCourse, onDeleted }: {
   course: string

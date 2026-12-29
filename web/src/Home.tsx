@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
-import DeleteButton from './DeleteButton.tsx'
+import DeleteButton, { trashIcon } from './DeleteButton.tsx'
 import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
-import { useSummary, type CourseSummary, type Lecture } from './useSummary.ts'
+import { statusText, useSummary, type CourseSummary, type Lecture } from './useSummary.ts'
 import WeekList from './WeekList.tsx'
 import './home.css'
 
 const VIEW_KEY = 'calendar-view'
-const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 
 function readView() {
   try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week' } catch { return 'week' }
@@ -22,13 +21,6 @@ function termLabel(now: Date, term: Term | null): string {
   const year = now.getFullYear()
   const month = now.getMonth() + 1
   return month >= 3 && month <= 8 ? `${year} 봄학기` : `${month <= 2 ? year - 1 : year} 가을학기`
-}
-
-function statusText(status: string) {
-  if (status === 'queued') return '대기 중'
-  if (status === 'transcribing') return '받아 적는 중…'
-  if (status === 'writing_notes') return '노트 쓰는 중…'
-  return status === 'failed' ? '처리에 실패했어요' : ''
 }
 
 function courseMeta(course: CourseSummary) {

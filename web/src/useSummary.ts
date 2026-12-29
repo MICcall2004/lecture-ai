@@ -50,6 +50,13 @@ function subscribe(listener: () => void) {
   }
 }
 
+export function statusText(status: string): string {
+  if (status === 'queued') return '대기 중'
+  if (status === 'transcribing') return '받아 적는 중…'
+  if (status === 'writing_notes') return '노트 쓰는 중…'
+  return status === 'failed' ? '처리에 실패했어요' : ''
+}
+
 export function useSummary(): { summary: CourseSummary[]; loaded: boolean; failed: boolean; reload: () => void } {
   return { ...useSyncExternalStore(subscribe, () => state), reload }
 }
