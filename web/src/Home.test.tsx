@@ -243,7 +243,7 @@ test('uses matching course color classes across sidebar, home icons, planned cla
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
   render(
     <>
-      <Sidebar course="operating-systems" entries={entries} onHome={() => {}} onOpenCourse={() => {}} />
+      <Sidebar course="operating-systems" entries={entries} onHome={() => {}} onOpenCourse={() => {}} onDeleted={() => {}} />
       <Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} />
     </>,
   )
@@ -314,4 +314,74 @@ test('hides empty dots, planned classes, and upload recommendations outside term
   fireEvent.click(screen.getByRole('button', { name: '12월 28일 녹음 올리기' }))
   expect(screen.queryByText('추천')).toBeNull()
   expect(screen.queryByText('이날 수업 아님')).toBeNull()
+})
+
+test('hides course delete icon when there are no courses', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('아직 과목이 없어요')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '과목 삭제' })).toBeNull()
+})
+
+test('toggles delete mode in Home, hides tags and chevrons, and deletes a course or all courses', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  let list = sampleSummary.slice()
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/courses' && init?.method === 'DELETE') {
+      list = []
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    if (init?.method === 'DELETE') {
+      list = list.filter((item) => `/api/courses/${encodeURIComponent(item.name)}` !== url)
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    return Promise.resolve(jsonResponse(list))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const entries = [{ course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '09:00', end: '10:15' }] }]
+  const onDeleted = vi.fn()
+  render(<Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} onDeleted={onDeleted} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const coursesCard = document.querySelector('.courses') as HTMLElement
+  expect(screen.queryByRole('button', { name: '운영체제 삭제' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '과목 전체 삭제' })).toBeNull()
+  expect(coursesCard.querySelectorAll('.tag').length).toBe(2)
+  expect(coursesCard.querySelectorAll('.chev').length).toBe(2)
+
+  fireEvent.click(screen.getByRole('button', { name: '과목 삭제' }))
+  expect(screen.getByRole('button', { name: '완료' }).getAttribute('aria-pressed')).toBe('true')
+  expect(coursesCard.querySelectorAll('.tag').length).toBe(0)
+  expect(coursesCard.querySelectorAll('.chev').length).toBe(0)
+  const osDel = screen.getByRole('button', { name: '운영체제 삭제' })
+  expect(osDel.closest('button.row')).toBeNull()
+  expect(screen.getByRole('button', { name: 'database-systems 삭제' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '과목 전체 삭제' }).closest('.card.del-all')).toBeTruthy()
+
+  fireEvent.click(osDel)
+  await act(() => {
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    return vi.advanceTimersByTimeAsync(0)
+  })
+  expect(fetchMock).toHaveBeenCalledWith('/api/courses/operating-systems', { method: 'DELETE' })
+  expect(onDeleted).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('운영체제')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '과목 전체 삭제' }))
+  expect(fetchMock.mock.calls.filter(([url, init]) => url === '/api/courses' && init?.method === 'DELETE')).toHaveLength(0)
+  expect(screen.getByText('과목 1개를 삭제할까요?')).toBeTruthy()
+
+  await act(() => {
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    return vi.advanceTimersByTimeAsync(0)
+  })
+  expect(fetchMock).toHaveBeenCalledWith('/api/courses', { method: 'DELETE' })
+  expect(onDeleted).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('아직 과목이 없어요')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '과목 삭제' })).toBeNull()
 })

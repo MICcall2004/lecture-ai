@@ -133,7 +133,7 @@ test('deletes material when editing and reloads list', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'week 1.pdf 삭제' }))
   expect(fetchMock).toHaveBeenCalledTimes(1)
 
-  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
   expect(await screen.findByText('아직 강의자료가 없어요')).toBeTruthy()
   const materialsUrl = `/api/courses/${encodeURIComponent('영어')}/materials`
   expect(fetchMock).toHaveBeenNthCalledWith(2, `${materialsUrl}/week%201.pdf`, { method: 'DELETE' })

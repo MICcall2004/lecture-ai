@@ -462,7 +462,7 @@ test('passes loaded term to home and clears both entries and term when reload fa
   expect(screen.getByRole('button', { name: /ml/ })).toBeTruthy()
 })
 
-test('deleting a course returns home, clears open path, and reloads timetable', async () => {
+test('deleting an open course from sidebar returns home, clears open path, and reloads courses and timetable', async () => {
   let deleted = false
   let timetableCalls = 0
   const customFetch = vi.fn((url: string, init?: RequestInit) => {
@@ -496,13 +496,89 @@ test('deleting a course returns home, clears open path, and reloads timetable', 
   await screen.findByText('프로세스는 실행 중인 프로그램이다.')
   expect(timetableCalls).toBe(1)
 
-  fireEvent.click(screen.getByRole('button', { name: '편집' }))
-  fireEvent.click(screen.getByRole('button', { name: '과목 삭제' }))
-  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  fireEvent.click(sidebar.getByRole('button', { name: '과목 삭제' }))
+  fireEvent.click(sidebar.getByRole('button', { name: '영어 회화 삭제' }))
+  fireEvent.click(sidebar.getByRole('button', { name: '삭제' }))
 
   expect(await screen.findByRole('button', { name: '시간표' })).toBeTruthy()
   expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
   expect(document.querySelector('.list')).toBeNull()
+  await waitFor(() => expect(sidebar.queryByRole('button', { name: /영어 회화/ })).toBeNull())
   await waitFor(() => expect(timetableCalls).toBe(2))
   expect(customFetch).toHaveBeenCalledWith(courseUrl, { method: 'DELETE' })
+})
+
+test('deleting all courses from sidebar while a course is open returns home and reloads timetable', async () => {
+  let cleared = false
+  let timetableCalls = 0
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/courses' && init?.method === 'DELETE') {
+      cleared = true
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    if (url === '/api/timetable') {
+      timetableCalls += 1
+      return Promise.resolve(new Response(JSON.stringify({ courses: [] }), { status: 200 }))
+    }
+    if (url === '/api/summary') {
+      const list = cleared
+        ? []
+        : [
+            { name: 'ml', lectures: [], materials: 0, exams: 0 },
+            { name: '영어 회화', lectures: [lecture], materials: 0, exams: 1 },
+          ]
+      return Promise.resolve(new Response(JSON.stringify(list), { status: 200 }))
+    }
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  await screen.findByRole('heading', { name: '영어 회화' })
+  expect(timetableCalls).toBe(1)
+
+  fireEvent.click(sidebar.getByRole('button', { name: '과목 삭제' }))
+  fireEvent.click(sidebar.getByRole('button', { name: '과목 전체 삭제' }))
+  expect(customFetch).not.toHaveBeenCalledWith('/api/courses', { method: 'DELETE' })
+  fireEvent.click(sidebar.getByRole('button', { name: '삭제' }))
+
+  expect(await screen.findByRole('button', { name: '시간표' })).toBeTruthy()
+  expect(document.querySelector('.list')).toBeNull()
+  await waitFor(() => expect(sidebar.getByText('내 과목 · 0')).toBeTruthy())
+  await waitFor(() => expect(timetableCalls).toBe(2))
+  expect(customFetch).toHaveBeenCalledWith('/api/courses', { method: 'DELETE' })
+})
+
+test('deleting all courses from Home on narrow screen reloads courses and timetable', async () => {
+  let cleared = false
+  let timetableCalls = 0
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === '/api/courses' && init?.method === 'DELETE') {
+      cleared = true
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    if (url === '/api/timetable') {
+      timetableCalls += 1
+      return Promise.resolve(new Response(JSON.stringify({ courses: [] }), { status: 200 }))
+    }
+    if (url === '/api/summary') {
+      const list = cleared ? [] : [{ name: 'ml', lectures: [], materials: 0, exams: 0 }]
+      return Promise.resolve(new Response(JSON.stringify(list), { status: 200 }))
+    }
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  render(<App />)
+  await screen.findByRole('button', { name: /^ml/ })
+  expect(timetableCalls).toBe(1)
+
+  fireEvent.click(screen.getByRole('button', { name: '과목 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '과목 전체 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+
+  expect(await screen.findByText('아직 과목이 없어요')).toBeTruthy()
+  await waitFor(() => expect(timetableCalls).toBe(2))
+  expect(customFetch).toHaveBeenCalledWith('/api/courses', { method: 'DELETE' })
 })

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import DeleteButton from './DeleteButton.tsx'
 import ExamList from './ExamList.tsx'
 import LectureList from './LectureList.tsx'
 import MaterialList from './MaterialList.tsx'
@@ -15,7 +14,6 @@ export default function CoursePage({
   onBack,
   onOpen,
   openPath = '',
-  onDeleted,
 }: {
   course: string
   label?: string
@@ -24,7 +22,6 @@ export default function CoursePage({
   onBack: () => void
   onOpen: (path: string) => void
   openPath?: string
-  onDeleted: () => void
 }) {
   const initialSummaries: Summary[] = []
   const [summaries, setSummaries] = useState(initialSummaries)
@@ -139,12 +136,6 @@ export default function CoursePage({
         />
       )}
       {tab === 'exams' && createButton('cta')}
-      {editing && (
-        <div className="course-del">
-          <span>이 과목</span>
-          <DeleteButton url={`/api/courses/${encodeURIComponent(course)}`} label="과목" onDeleted={onDeleted} />
-        </div>
-      )}
     </section>
   )
 }

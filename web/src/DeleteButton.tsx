@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import './delete.css'
 
-export default function DeleteButton({ url, label, onDeleted }: { url: string; label: string; onDeleted: () => void }) {
+export default function DeleteButton({ url, label, onDeleted, text = '삭제', question }: {
+  url: string; label: string; onDeleted: () => void; text?: string; question?: string
+}) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
@@ -26,13 +29,16 @@ export default function DeleteButton({ url, label, onDeleted }: { url: string; l
   return (
     <span className="del-wrap">
       {confirming ? (
-        <span className="del-actions">
-          <button type="button" className="mini del-confirm" disabled={deleting} onClick={remove}>정말 삭제</button>
-          <button type="button" className="mini" disabled={deleting} onClick={() => { setConfirming(false); setError('') }}>취소</button>
-        </span>
+        <>
+          {question && <span className="del-q">{question}</span>}
+          <span className="del-actions">
+            <button type="button" className="mini del-confirm" disabled={deleting} onClick={remove}>삭제</button>
+            <button type="button" className="mini" disabled={deleting} onClick={() => { setConfirming(false); setError('') }}>취소</button>
+          </span>
+        </>
       ) : (
         <button type="button" className="mini del" aria-label={`${label} 삭제`} onClick={() => { setConfirming(true); setError('') }}>
-          삭제
+          {text}
         </button>
       )}
       {error && <span className="del-err" role="alert">{error}</span>}
