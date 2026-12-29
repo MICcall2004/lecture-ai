@@ -5,6 +5,7 @@ from pathlib import Path
 
 MODEL = "gemini-4-hydrogen"
 IMAGE_MODEL = "gemini-nano-banana-3"
+TEXT_TIMEOUT_MS = 600_000
 MIME_TYPES = {
     ".pdf": "application/pdf",
     ".png": "image/png",
@@ -23,7 +24,7 @@ def _mime_type(path: Path) -> str:
 def _generate(prompt: str, documents: list[Path], config: dict | None = None) -> str:
     from google import genai
 
-    client = genai.Client()
+    client = genai.Client(http_options={"timeout": TEXT_TIMEOUT_MS})
     contents: list[object] = []
     for doc in documents:
         mime = _mime_type(doc)
