@@ -461,3 +461,48 @@ test('passes loaded term to home and clears both entries and term when reload fa
   expect(screen.getByRole('button', { name: '14' }).querySelectorAll('.dot')).toHaveLength(0)
   expect(screen.getByRole('button', { name: /ml/ })).toBeTruthy()
 })
+
+test('deleting a course returns home, clears open path, and reloads timetable', async () => {
+  let deleted = false
+  let timetableCalls = 0
+  const customFetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url === courseUrl && init?.method === 'DELETE') {
+      deleted = true
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    if (url === '/api/timetable') {
+      timetableCalls += 1
+      const courses = deleted
+        ? []
+        : [{ course: '영어 회화', title: '영어 회화', slots: [{ day: 0, start: '09:00', end: '10:15' }] }]
+      return Promise.resolve(new Response(JSON.stringify({ courses }), { status: 200 }))
+    }
+    if (url === '/api/summary') {
+      const list = deleted
+        ? [{ name: 'ml', lectures: [], materials: 0, exams: 0 }]
+        : [
+            { name: 'ml', lectures: [], materials: 0, exams: 0 },
+            { name: '영어 회화', lectures: [lecture], materials: 0, exams: 1 },
+          ]
+      return Promise.resolve(new Response(JSON.stringify(list), { status: 200 }))
+    }
+    return fetchMock(url)
+  })
+  vi.stubGlobal('fetch', customFetch)
+
+  const sidebar = renderWide()
+  fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
+  fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
+  await screen.findByText('프로세스는 실행 중인 프로그램이다.')
+  expect(timetableCalls).toBe(1)
+
+  fireEvent.click(screen.getByRole('button', { name: '편집' }))
+  fireEvent.click(screen.getByRole('button', { name: '과목 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+
+  expect(await screen.findByRole('button', { name: '시간표' })).toBeTruthy()
+  expect(screen.queryByText('프로세스는 실행 중인 프로그램이다.')).toBeNull()
+  expect(document.querySelector('.list')).toBeNull()
+  await waitFor(() => expect(timetableCalls).toBe(2))
+  expect(customFetch).toHaveBeenCalledWith(courseUrl, { method: 'DELETE' })
+})

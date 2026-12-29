@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeleteButton from './DeleteButton.tsx'
 
 type Exam = { name: string; status: string; error: string | null }
 
@@ -39,15 +40,18 @@ export default function ExamList({
   course,
   onOpen,
   openPath = '',
+  editing = false,
 }: {
   course: string
   onOpen: (name: string) => void
   openPath?: string
+  editing?: boolean
 }) {
   const initialExams: Exam[] = []
   const [exams, setExams] = useState(initialExams)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [reloadCount, setReloadCount] = useState(0)
   const examsUrl = `/api/courses/${encodeURIComponent(course)}/exams`
 
   useEffect(() => {
@@ -72,7 +76,7 @@ export default function ExamList({
       active = false
       clearInterval(timer)
     }
-  }, [examsUrl])
+  }, [examsUrl, reloadCount])
 
   return (
     <section>
@@ -87,6 +91,7 @@ export default function ExamList({
           <ul className="rows">
             {exams.map((exam) => {
               const info = parseExamName(exam.name)
+              const path = `exams/${encodeURIComponent(exam.name)}`
               return (
                 <li key={exam.name}>
                   <ExamIcon month={info.month} day={info.day} status={exam.status} />
@@ -95,7 +100,7 @@ export default function ExamList({
                       <button
                         type="button"
                         className="row-btn"
-                        aria-current={openPath === `exams/${encodeURIComponent(exam.name)}` || undefined}
+                        aria-current={openPath === path || undefined}
                         onClick={() => onOpen(exam.name)}
                       >
                         {info.label}
@@ -107,7 +112,14 @@ export default function ExamList({
                     {(exam.status === 'queued' || exam.status === 'writing_exam') && <small className="run">만드는 중</small>}
                     {exam.status === 'failed' && <small className="bad">{exam.error || '만들기에 실패했어요'}</small>}
                   </div>
-                  {exam.status === 'done' && (
+                  {editing && (
+                    <DeleteButton
+                      url={`${examsUrl}/${encodeURIComponent(exam.name)}`}
+                      label={info.label}
+                      onDeleted={() => { if (openPath === path) onOpen(''); setReloadCount((count) => count + 1) }}
+                    />
+                  )}
+                  {!editing && exam.status === 'done' && (
                     <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
                   )}
                 </li>

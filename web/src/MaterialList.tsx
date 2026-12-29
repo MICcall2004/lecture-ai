@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeleteButton from './DeleteButton.tsx'
 import FileUpload from './FileUpload.tsx'
 
 type MaterialsResponse = string[]
@@ -10,7 +11,7 @@ function uploadErrorMessage(status: number) {
   return '올리지 못했어요'
 }
 
-export default function MaterialList({ course }: { course: string }) {
+export default function MaterialList({ course, editing = false }: { course: string; editing?: boolean }) {
   const initialMaterials: MaterialsResponse = []
   const [materials, setMaterials] = useState(initialMaterials)
   const [loaded, setLoaded] = useState(false)
@@ -60,6 +61,7 @@ export default function MaterialList({ course }: { course: string }) {
                   <b>{name}</b>
                   <small>강의자료</small>
                 </div>
+                {editing && <DeleteButton url={`${materialsUrl}/${encodeURIComponent(name)}`} label={name} onDeleted={() => setReloadCount((count) => count + 1)} />}
               </li>
             ))}
           </ul>
