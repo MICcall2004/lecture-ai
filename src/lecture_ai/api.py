@@ -8,8 +8,8 @@ import shutil
 import tempfile
 import threading
 
-from fastapi import FastAPI, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,8 @@ DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
 EXAM_NAME_PATTERN = re.compile(r"^exam(-\d{4}-\d{2}-\d{2}(-\d+)?)?$")
 LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
 TIMETABLE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg"}
+SAFE_HTTP_METHODS = {"GET", "HEAD", "OPTIONS"}
+BLOCKED_FETCH_SITES = {"cross-site", "same-site"}
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_TIMETABLE_IMAGE_BYTES = 10 * 1024 * 1024
 WEB_DIST: Path = Path(__file__).resolve().parents[2] / "web" / "dist"
@@ -75,6 +77,16 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
     db_path = data_dir / "jobs.db"
     upload_lock = threading.Lock()
     exam_lock = threading.Lock()
+
+    @app.middleware("http")
+    async def block_cross_site_requests(request: Request, call_next):
+        fetch_site = request.headers.get("sec-fetch-site")
+        if request.method not in SAFE_HTTP_METHODS and fetch_site in BLOCKED_FETCH_SITES:
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "다른 웹사이트의 요청은 허용되지 않습니다."},
+            )
+        return await call_next(request)
 
     def course_path_or_404(course: str) -> Path:
         if course.startswith("."):
