@@ -21,7 +21,8 @@ SECOND_TARGET = "2026-12-21-2"
 
 @pytest.fixture
 def paths(tmp_path: Path) -> tuple[Path, Path]:
-    return tmp_path / "data", tmp_path / "jobs.db"
+    data_dir = tmp_path / "data"
+    return data_dir, data_dir / "jobs.db"
 
 
 @pytest.fixture
@@ -50,21 +51,21 @@ def start(
     paths: tuple[Path, Path], calls: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Callable[[], list[bool]]]:
     """스레드를 켜고 run_next 결과 목록을 돌려주며, 테스트가 끝나면 스레드를 영원히 멈춰 둔다."""
-    data_dir, db_path = paths
+    data_dir, _ = paths
     results: list[bool] = []
     finished = threading.Event()
     parked = threading.Event()
     real_run_next = worker.run_next
 
-    def recording_run_next(data_dir: Path, db_path: Path) -> bool:
+    def recording_run_next(data_dir: Path) -> bool:
         if finished.is_set():
             parked.set()
             threading.Event().wait()
-        results.append(real_run_next(data_dir=data_dir, db_path=db_path))
+        results.append(real_run_next(data_dir=data_dir))
         return results[-1]
 
     def start_and_record() -> list[bool]:
-        worker.start_worker(data_dir=data_dir, db_path=db_path)
+        worker.start_worker(data_dir=data_dir)
         return results
 
     monkeypatch.setattr(worker, "IDLE_SECONDS", 0.01)
@@ -90,8 +91,8 @@ def write_audio(data_dir: Path, name: str) -> None:
 
 
 def test_run_next_returns_false_when_no_jobs(paths: tuple[Path, Path], calls: list[str]) -> None:
-    data_dir, db_path = paths
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is False
+    data_dir, _ = paths
+    assert worker.run_next(data_dir=data_dir) is False
     assert calls == []
 
 
@@ -100,7 +101,7 @@ def test_run_next_transcribes_then_writes_notes(paths: tuple[Path, Path], calls:
     write_audio(data_dir, f"{TARGET}.m4a")
     add_job(COURSE, "lecture", TARGET, db_path=db_path)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     assert calls == [f"transcribe:{TARGET}", f"notes:{TARGET}"]
     [job] = list_jobs(COURSE, db_path=db_path)
@@ -114,7 +115,7 @@ def test_run_next_skips_existing_transcript(paths: tuple[Path, Path], calls: lis
     transcript_path.write_text('{"text": "hello"}', encoding="utf-8")
     add_job(COURSE, "lecture", TARGET, db_path=db_path)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     assert calls == [f"notes:{TARGET}"]
     [job] = list_jobs(COURSE, db_path=db_path)
@@ -133,7 +134,7 @@ def test_run_next_records_failure(
 
     monkeypatch.setattr(generate, "make_notes", failing_make_notes)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     [job] = list_jobs(COURSE, db_path=db_path)
     assert job["status"] == "failed"
@@ -147,7 +148,7 @@ def test_run_next_processes_only_first_job(paths: tuple[Path, Path], calls: list
     add_job(COURSE, "lecture", TARGET, db_path=db_path)
     add_job(COURSE, "lecture", "2026-12-21-2", db_path=db_path)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     first, second = list_jobs(COURSE, db_path=db_path)
     assert first["status"] == "done"
@@ -254,7 +255,7 @@ def test_run_next_processes_exam_job(
     monkeypatch.setattr(pack, "make_exam_pack", fake_make_exam_pack)
     add_job(COURSE, "exam", "exam-2026-12-28", db_path=db_path)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     assert exam_calls == [(COURSE, data_dir, "exam-2026-12-28")]
     assert calls == []
@@ -274,7 +275,7 @@ def test_run_next_records_exam_job_failure(
     monkeypatch.setattr(pack, "make_exam_pack", failing_make_exam_pack)
     add_job(COURSE, "exam", "exam", db_path=db_path)
 
-    assert worker.run_next(data_dir=data_dir, db_path=db_path) is True
+    assert worker.run_next(data_dir=data_dir) is True
 
     assert calls == []
     [job] = list_jobs(COURSE, db_path=db_path)

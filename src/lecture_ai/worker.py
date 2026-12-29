@@ -7,16 +7,16 @@ import time
 
 from lecture_ai import jobs, pipeline
 from lecture_ai.exam import pack
-from lecture_ai.jobs import DEFAULT_DB_PATH
 from lecture_ai.notes import generate
 from lecture_ai.storage import DEFAULT_DATA_DIR, course_dir, get_dir
 
 IDLE_SECONDS = 2
 
 
-def run_job(job: dict, data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH) -> None:
+def run_job(job: dict, data_dir: Path = DEFAULT_DATA_DIR) -> None:
     """강의 작업 하나를 녹취록과 노트까지 처리하고 상태를 기록한다."""
     job_id, course, target = job["id"], job["course"], job["target"]
+    db_path = data_dir / "jobs.db"
     try:
         jobs.set_status(job_id, "transcribing", db_path=db_path)
         transcript_path = get_dir(course, "transcripts", data_dir) / f"{target}.json"
@@ -36,11 +36,10 @@ def run_job(job: dict, data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAUL
         jobs.set_status(job_id, "failed", f"{type(error).__name__}: {error}", db_path=db_path)
 
 
-def run_exam_job(
-    job: dict, data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH
-) -> None:
+def run_exam_job(job: dict, data_dir: Path = DEFAULT_DATA_DIR) -> None:
     """시험자료 작업 하나를 처리하고 상태를 기록한다."""
     job_id, course, target = job["id"], job["course"], job["target"]
+    db_path = data_dir / "jobs.db"
     try:
         jobs.set_status(job_id, "writing_exam", db_path=db_path)
         exam_path = course_dir(course, data_dir) / f"{target}.md"
@@ -51,28 +50,26 @@ def run_exam_job(
         jobs.set_status(job_id, "failed", f"{type(error).__name__}: {error}", db_path=db_path)
 
 
-def run_next(data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH) -> bool:
+def run_next(data_dir: Path = DEFAULT_DATA_DIR) -> bool:
     """대기 중인 작업 하나를 처리하고, 처리했으면 True를 반환한다."""
-    job = jobs.next_queued(db_path)
+    job = jobs.next_queued(data_dir / "jobs.db")
     if job is None:
         return False
     if job["kind"] == "exam":
-        run_exam_job(job, data_dir=data_dir, db_path=db_path)
+        run_exam_job(job, data_dir=data_dir)
     else:
-        run_job(job, data_dir=data_dir, db_path=db_path)
+        run_job(job, data_dir=data_dir)
     return True
 
 
-def start_worker(
-    data_dir: Path = DEFAULT_DATA_DIR, db_path: Path = DEFAULT_DB_PATH
-) -> threading.Thread:
+def start_worker(data_dir: Path = DEFAULT_DATA_DIR) -> threading.Thread:
     """끊긴 작업을 되돌린 뒤 대기열을 계속 처리하는 스레드 하나를 켠다."""
-    jobs.requeue_interrupted(db_path)
+    jobs.requeue_interrupted(data_dir / "jobs.db")
 
     def loop() -> None:
         while True:
             try:
-                worked = run_next(data_dir=data_dir, db_path=db_path)
+                worked = run_next(data_dir=data_dir)
             except Exception as error:
                 print(f"일꾼 오류: {error}", file=sys.stderr)
                 worked = False
