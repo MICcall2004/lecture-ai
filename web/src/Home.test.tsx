@@ -151,6 +151,34 @@ test('formats spring term and previous-year fall term for January and February',
   expect(screen.getByText('2025 가을학기')).toBeTruthy()
 })
 
+test('derives term label from active term start and falls back when term is missing or ended', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse([]))))
+
+  vi.setSystemTime(new Date(2026, 7, 26, 12, 0))
+  const fall = render(<Home term={{ start: '2026-08-25', end: '2026-12-11' }} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2026 가을학기')).toBeTruthy()
+  fall.unmount()
+
+  vi.setSystemTime(new Date(2027, 2, 10, 12, 0))
+  const spring = render(<Home term={{ start: '2027-03-02', end: '2027-06-18' }} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2027 봄학기')).toBeTruthy()
+  spring.unmount()
+
+  vi.setSystemTime(new Date(2026, 7, 26, 12, 0))
+  const noTerm = render(<Home term={null} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2026 봄학기')).toBeTruthy()
+  noTerm.unmount()
+
+  vi.setSystemTime(new Date(2027, 2, 5, 12, 0))
+  render(<Home term={{ start: '2026-08-25', end: '2026-12-11' }} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('2027 봄학기')).toBeTruthy()
+})
+
 test('places timetable button outside courses section and calls onOpenTimetable with courses', async () => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
