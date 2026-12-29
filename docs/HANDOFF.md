@@ -12,7 +12,7 @@
 - 환각 대책: 반복 문장 제거(cleanup.py), condition_on_previous_text=False. VAD는 필요해지면 추가
 - 노트 형식: 한국어 정리 + 핵심 용어는 영어 원문 병기, 영어 녹취록 원본 보관
 - 스택: 1단계 파이썬 스크립트로 파이프라인 검증 → 2단계 웹(FastAPI + React)
-  - 2단계 계획과 이유는 `docs/WEB_PLAN.md`, 화면 시안은 `docs/design/paper-ink.html` (2026-12-21 사용자와 확정)
+  - 2단계 계획과 이유는 `docs/WEB_PLAN.md`, 화면 시안은 `docs/design/toss-calendar.html` (2026-12-28 확정)
 - `cli process`는 STT와 노트까지만 한다. 시험자료는 시험 직전에 `cli exam`으로 따로 만든다(2026-12-21)
 - LLM: Gemini 4 Hydrogen 유료 등급 (`notes/llm.py`의 MODEL)
   - 이유: 유료 등급은 보낸 내용이 모델 개선에 쓰이지 않음. 실제 테스트에서 오인식 8개 교정, 지어낸 내용 없음. 강의 1개 약 $0.10
