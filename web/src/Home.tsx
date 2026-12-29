@@ -15,7 +15,11 @@ function readView() {
   try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week' } catch { return 'week' }
 }
 
-function termLabel(now: Date) {
+function termLabel(now: Date, term: Term | null): string {
+  if (term && localDate(now) <= term.end) {
+    const [year, month] = term.start.split('-').map(Number)
+    return month <= 6 ? `${year} 봄학기` : `${year} 가을학기`
+  }
   const year = now.getFullYear()
   const month = now.getMonth() + 1
   return month >= 3 && month <= 8 ? `${year} 봄학기` : `${month <= 2 ? year - 1 : year} 가을학기`
@@ -110,7 +114,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
   return (
     <div className="home">
       <div className="intro">
-        <p className="term">{termLabel(now)}</p>
+        <p className="term">{termLabel(now, term)}</p>
         <h2 className="hero">수업 녹음만 올리면,<br />강의노트부터 시험 정리까지</h2>
       </div>
       {loadFailed && <p className="error" role="alert">목록을 불러오지 못했어요</p>}
