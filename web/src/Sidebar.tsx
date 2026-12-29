@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import DeleteButton from './DeleteButton.tsx'
 import NewCourseForm from './NewCourseForm.tsx'
 import { courseColor, courseLabel, type Entry } from './timetable.ts'
+import { useSummary } from './useSummary.ts'
 
-type CourseSummary = { name: string; lectures: { id: string }[]; materials: number }
 const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 
 export default function Sidebar({ course, entries = [], onHome, onOpenCourse, onDeleted }: {
@@ -13,32 +13,23 @@ export default function Sidebar({ course, entries = [], onHome, onOpenCourse, on
   onOpenCourse: (name: string) => void
   onDeleted: () => void
 }) {
-  const initialSummary: CourseSummary[] = []
-  const [summary, setSummary] = useState(initialSummary)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const { summary, failed, reload } = useSummary()
+  const loadedCourse = useRef(course)
   const [deleting, setDeleting] = useState(false)
-  const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
-    let active = true
-    async function loadSummary() {
-      try {
-        const res = await fetch('/api/summary')
-        if (!res.ok) throw new Error()
-        const data: CourseSummary[] = await res.json()
-        if (active) { setSummary(data); setLoadFailed(false); if (data.length === 0) setDeleting(false) }
-      } catch {
-        if (active) setLoadFailed(true)
-      }
-    }
-    loadSummary()
-    const timer = setInterval(loadSummary, 3000)
-    return () => { active = false; clearInterval(timer) }
-  }, [course, reloadCount])
+    if (loadedCourse.current === course) return
+    loadedCourse.current = course
+    reload()
+  }, [course, reload])
+
+  useEffect(() => {
+    if (summary.length === 0) setDeleting(false)
+  }, [summary.length])
 
   function handleDeleted(deletedCourse?: string) {
     if (deletedCourse === undefined) setDeleting(false)
-    setReloadCount((count) => count + 1)
+    reload()
     onDeleted()
     if (course !== '' && (deletedCourse === undefined || deletedCourse === course)) onHome()
   }
@@ -51,7 +42,7 @@ export default function Sidebar({ course, entries = [], onHome, onOpenCourse, on
         <p className="side-label">내 과목 · {summary.length}</p>
         {summary.length > 0 && <button type="button" className="del-toggle" aria-label={deleting ? undefined : '과목 삭제'} aria-pressed={deleting} onClick={() => setDeleting((v) => !v)}>{deleting ? '완료' : trashIcon}</button>}
       </div>
-      {loadFailed && <p className="course-error" role="alert">목록을 불러오지 못했어요</p>}
+      {failed && <p className="course-error" role="alert">목록을 불러오지 못했어요</p>}
       {summary.map(({ name, lectures, materials }) => {
         const label = courseLabel(name, entries)
         const color = courseColor(name, entries)
