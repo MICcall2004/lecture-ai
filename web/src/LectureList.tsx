@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeleteButton from './DeleteButton.tsx'
 import FileUpload from './FileUpload.tsx'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
@@ -55,10 +56,12 @@ export default function LectureList({
   course,
   onOpen,
   openPath = '',
+  editing = false,
 }: {
   course: string
   onOpen: (lectureId: string) => void
   openPath?: string
+  editing?: boolean
 }) {
   const initialLectures: Lecture[] = []
   const initialRetrying: string[] = []
@@ -127,6 +130,7 @@ export default function LectureList({
           <ul className="rows">
             {lectures.map((lecture) => {
               const title = lectureTitle(lecture)
+              const path = `lectures/${encodeURIComponent(lecture.id)}/note`
               return (
                 <li key={lecture.id}>
                   <LectureDate date={lecture.date} status={lecture.status} />
@@ -135,7 +139,7 @@ export default function LectureList({
                       <button
                         type="button"
                         className="row-btn"
-                        aria-current={openPath === `lectures/${encodeURIComponent(lecture.id)}/note` || undefined}
+                        aria-current={openPath === path || undefined}
                         onClick={() => onOpen(lecture.id)}
                       >
                         {title}
@@ -145,18 +149,25 @@ export default function LectureList({
                     )}
                     <LectureStatus lecture={lecture} />
                   </div>
-                  {lecture.status === 'done' && (
+                  {editing && (
+                    <DeleteButton
+                      url={`${lecturesUrl}/${encodeURIComponent(lecture.id)}`}
+                      label={title}
+                      onDeleted={() => { if (openPath === path) onOpen(''); setReloadCount((count) => count + 1) }}
+                    />
+                  )}
+                  {!editing && lecture.status === 'done' && (
                     <>
                       <span className="tag g">완료</span>
                       <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
                     </>
                   )}
-                  {lecture.status === 'failed' && (
+                  {!editing && lecture.status === 'failed' && (
                     <button type="button" className="mini" disabled={retryingIds.includes(lecture.id)} onClick={() => retryLecture(lecture.id)}>
                       다시 시도
                     </button>
                   )}
-                  {lecture.status !== 'done' && lecture.status !== 'failed' && <span className="tag b">처리 중</span>}
+                  {!editing && lecture.status !== 'done' && lecture.status !== 'failed' && <span className="tag b">처리 중</span>}
                 </li>
               )
             })}

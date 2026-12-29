@@ -196,3 +196,80 @@ test('shows label as heading while keeping folder name in API requests', async (
   expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
   expect(fetchMock).toHaveBeenCalledWith('/api/courses/ml/lectures')
 })
+
+test('shows delete buttons only while editing and deletes course on confirmation', async () => {
+  const lectures = [{ id: '2026-12-01-1', date: '2026-12-01', title: '첫 강의', status: 'done', error: null }]
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }))
+    if (url === '/api/summary') return Promise.resolve(jsonResponse(summaries))
+    if (url === `${courseUrl}/lectures`) return Promise.resolve(jsonResponse(lectures))
+    return Promise.resolve(jsonResponse([]))
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const onDeleted = vi.fn()
+  render(
+    <CoursePage
+      course="영어"
+      tab="lectures"
+      onTab={() => {}}
+      onBack={() => {}}
+      onOpen={() => {}}
+      onDeleted={onDeleted}
+    />,
+  )
+
+  await screen.findByRole('button', { name: '첫 강의' })
+  expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '편집' }))
+  expect(screen.getByRole('button', { name: '완료' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '첫 강의 삭제' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '과목 삭제' }))
+  expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(0)
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  })
+  expect(fetchMock).toHaveBeenCalledWith(courseUrl, { method: 'DELETE' })
+  expect(onDeleted).toHaveBeenCalledTimes(1)
+
+  fireEvent.click(screen.getByRole('button', { name: '완료' }))
+  expect(screen.queryByRole('button', { name: /삭제/ })).toBeNull()
+})
+
+test('closes open lecture via onOpen empty string when deleted in CoursePage', async () => {
+  const lectures = [{ id: '2026-12-01-1', date: '2026-12-01', title: '첫 강의', status: 'done', error: null }]
+  let removed = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        removed = true
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      if (url === '/api/summary') return Promise.resolve(jsonResponse(summaries))
+      if (url === `${courseUrl}/lectures`) return Promise.resolve(jsonResponse(removed ? [] : lectures))
+      return Promise.resolve(jsonResponse([]))
+    }),
+  )
+  const onOpen = vi.fn()
+  render(
+    <CoursePage
+      course="영어"
+      tab="lectures"
+      onTab={() => {}}
+      onBack={() => {}}
+      onOpen={onOpen}
+      openPath="lectures/2026-12-01-1/note"
+    />,
+  )
+
+  await screen.findByRole('button', { name: '첫 강의' })
+  fireEvent.click(screen.getByRole('button', { name: '편집' }))
+  fireEvent.click(screen.getByRole('button', { name: '첫 강의 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+
+  expect(await screen.findByText('아직 강의가 없어요')).toBeTruthy()
+  expect(onOpen).toHaveBeenCalledWith('')
+})

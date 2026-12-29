@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DeleteButton from './DeleteButton.tsx'
 import ExamList from './ExamList.tsx'
 import LectureList from './LectureList.tsx'
 import MaterialList from './MaterialList.tsx'
@@ -14,6 +15,7 @@ export default function CoursePage({
   onBack,
   onOpen,
   openPath = '',
+  onDeleted = () => {},
 }: {
   course: string
   label?: string
@@ -22,12 +24,14 @@ export default function CoursePage({
   onBack: () => void
   onOpen: (path: string) => void
   openPath?: string
+  onDeleted?: () => void
 }) {
   const initialSummaries: Summary[] = []
   const [summaries, setSummaries] = useState(initialSummaries)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [createdCount, setCreatedCount] = useState(0)
+  const [editing, setEditing] = useState(false)
   const summary = summaries.find((item) => item.name === course)
   const tabs = [
     { id: 'lectures', label: '강의', count: summary?.lectures.length },
@@ -85,7 +89,12 @@ export default function CoursePage({
         <button type="button" className="back" onClick={onBack}>
           <span aria-hidden="true">‹</span> 과목
         </button>
-        {tab !== 'exams' && createButton('pill')}
+        <div className="top-actions">
+          <button type="button" className={editing ? 'pill' : 'mini'} aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
+            {editing ? '완료' : '편집'}
+          </button>
+          {tab !== 'exams' && createButton('pill')}
+        </div>
       </div>
       <h2>{label}</h2>
       {summary && (
@@ -114,20 +123,28 @@ export default function CoursePage({
       {tab === 'lectures' && (
         <LectureList
           course={course}
-          onOpen={(id) => onOpen(`lectures/${encodeURIComponent(id)}/note`)}
+          onOpen={(id) => onOpen(id ? `lectures/${encodeURIComponent(id)}/note` : '')}
           openPath={openPath}
+          editing={editing}
         />
       )}
-      {tab === 'materials' && <MaterialList course={course} />}
+      {tab === 'materials' && <MaterialList course={course} editing={editing} />}
       {tab === 'exams' && (
         <ExamList
           key={createdCount}
           course={course}
-          onOpen={(name) => onOpen(`exams/${encodeURIComponent(name)}`)}
+          onOpen={(name) => onOpen(name ? `exams/${encodeURIComponent(name)}` : '')}
           openPath={openPath}
+          editing={editing}
         />
       )}
       {tab === 'exams' && createButton('cta')}
+      {editing && (
+        <div className="course-del">
+          <span>이 과목</span>
+          <DeleteButton url={`/api/courses/${encodeURIComponent(course)}`} label="과목" onDeleted={onDeleted} />
+        </div>
+      )}
     </section>
   )
 }

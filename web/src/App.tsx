@@ -78,6 +78,7 @@ export default function App() {
       onBack={() => setCourse('')}
       onOpen={setPath}
       openPath={path}
+      onDeleted={() => { openCourse(''); setTimetableReload((count) => count + 1) }}
     />
   )
   const reader = path.startsWith('exams/') ? (

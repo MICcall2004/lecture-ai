@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import LectureList from './LectureList.tsx'
 
@@ -278,4 +278,35 @@ test('marks only the open lecture row button with aria-current and none when ope
   rerender(<LectureList course="os" onOpen={() => {}} openPath="" />)
   expect(openButton.hasAttribute('aria-current')).toBe(false)
   expect(otherButton.hasAttribute('aria-current')).toBe(false)
+})
+
+test('deletes lecture only after confirmation, reloads list, and closes if open', async () => {
+  const lectures = [
+    { ...done, id: 'week 4', date: null, title: '가상 메모리' },
+    { ...queued, id: '2026-12-20-1', date: '2026-12-20' },
+  ]
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(lectures))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(jsonResponse([lectures[1]]))
+    .mockResolvedValueOnce(new Response('', { status: 409 }))
+  stubFetch(fetchMock)
+  const onOpen = vi.fn()
+  render(<LectureList course="영어" onOpen={onOpen} openPath="lectures/week%204/note" editing />)
+
+  fireEvent.click(await screen.findByRole('button', { name: '가상 메모리 삭제' }))
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  await waitFor(() => expect(screen.queryByText('가상 메모리')).toBeNull())
+  expect(screen.getByText('12월 20일 강의')).toBeTruthy()
+  const lecturesUrl = `/api/courses/${encodeURIComponent('영어')}/lectures`
+  expect(fetchMock).toHaveBeenNthCalledWith(2, `${lecturesUrl}/week%204`, { method: 'DELETE' })
+  expect(fetchMock).toHaveBeenNthCalledWith(3, lecturesUrl)
+  expect(onOpen).toHaveBeenCalledWith('')
+
+  fireEvent.click(screen.getByRole('button', { name: '12월 20일 강의 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('처리 중이라 지울 수 없어요')
 })
