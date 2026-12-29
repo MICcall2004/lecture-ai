@@ -249,13 +249,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
     def list_materials(course: str) -> list[str]:
         course_path_or_404(course)
         materials_dir = storage.get_dir(course, "materials", data_dir)
-        if not materials_dir.is_dir():
-            return []
-        return sorted(
-            p.name
-            for p in materials_dir.iterdir()
-            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() == ".pdf"
-        )
+        return [p.name for p in storage.list_pdfs(materials_dir)]
 
     @app.post("/api/courses/{course}/materials", status_code=201)
     def upload_material(course: str, file: UploadFile) -> dict[str, str]:

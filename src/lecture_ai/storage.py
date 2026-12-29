@@ -59,6 +59,20 @@ def ensure_course_dirs(
     }
 
 
+def list_pdfs(materials_dir: Path) -> list[Path]:
+    """PDF를 확장자 대소문자 구분 없이, 숨김 파일을 빼고 이름순으로 반환한다."""
+    if not materials_dir.is_dir():
+        return []
+    return sorted(
+        (
+            p
+            for p in materials_dir.iterdir()
+            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() == ".pdf"
+        ),
+        key=lambda p: p.name,
+    )
+
+
 def move_to_trash(paths: list[Path], data_dir: Path) -> None:
     """지정한 파일·폴더를 data_dir/.trash 아래로 상대 경로를 유지해 옮긴다."""
     root = Path(data_dir).resolve()

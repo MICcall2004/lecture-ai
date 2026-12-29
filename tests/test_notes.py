@@ -96,6 +96,28 @@ def test_make_notes_passes_sorted_pdfs_or_empty_when_no_materials(
     assert received[-1] == [a_pdf, b_pdf]
 
 
+def test_make_notes_passes_uppercase_pdf_to_llm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    data_dir = tmp_path / "data"
+    _write_transcript(data_dir, "eng", "test", "Hello")
+    materials_dir = data_dir / "eng" / "materials"
+    materials_dir.mkdir(parents=True)
+    slides_pdf = materials_dir / "Slides.PDF"
+    slides_pdf.write_bytes(b"%PDF-slides")
+    received: list[list[Path]] = []
+
+    def fake_generate(prompt: str, documents: list[Path]) -> str:
+        received.append(documents)
+        return "note"
+
+    monkeypatch.setattr(llm, "generate", fake_generate)
+
+    generate.make_notes("eng", "test", data_dir=data_dir)
+
+    assert received == [[slides_pdf]]
+
+
 def test_make_notes_raises_when_output_exists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

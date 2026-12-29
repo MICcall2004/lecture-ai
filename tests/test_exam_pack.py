@@ -93,6 +93,37 @@ def test_make_exam_pack_passes_sorted_pdfs_or_empty_when_no_materials(
     assert received[-1] == [a_pdf, b_pdf]
 
 
+def test_make_exam_pack_passes_uppercase_pdf_to_exam_and_quiz(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    data_dir = tmp_path / "data"
+    _write_note(data_dir, "eng", "a", "노트 A")
+    materials_dir = data_dir / "eng" / "materials"
+    materials_dir.mkdir(parents=True)
+    slides_pdf = materials_dir / "Slides.PDF"
+    slides_pdf.write_bytes(b"%PDF-slides")
+    exam_docs: list[list[Path]] = []
+    quiz_docs: list[list[Path]] = []
+
+    def fake_generate(prompt: str, documents: list[Path]) -> str:
+        exam_docs.append(documents)
+        return "exam"
+
+    def fake_generate_json(
+        prompt: str, documents: list[Path], schema: dict[str, object]
+    ) -> str:
+        quiz_docs.append(documents)
+        return "[]"
+
+    monkeypatch.setattr(llm, "generate", fake_generate)
+    monkeypatch.setattr(llm, "generate_json", fake_generate_json)
+
+    pack.make_exam_pack("eng", data_dir=data_dir)
+
+    assert exam_docs == [[slides_pdf]]
+    assert quiz_docs == [[slides_pdf]]
+
+
 def test_make_exam_pack_raises_when_no_notes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
