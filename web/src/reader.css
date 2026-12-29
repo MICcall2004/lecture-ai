@@ -1,7 +1,4 @@
 .exam-view { color: var(--body); line-height: 1.75; overflow-wrap: anywhere; }
-.exam-view .doc-meta { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
-.exam-view .doc-meta span { padding: 3px 10px; border-radius: 8px; background: var(--tint); color: var(--acct); font-size: 13px; font-weight: 700; }
-.exam-view .doc-meta small { color: var(--mut); font-size: 13.5px; }
 .exam-view h3 { margin: 16px 0 6px; font-size: 17px; color: var(--ink); }
 .exam-view .term-card { border-bottom: 1px solid var(--line); }
 .exam-view .term-card small { font-size: 13px; font-weight: 500; color: var(--mut); }
@@ -12,15 +9,6 @@
 .exam-view table { display: block; overflow-x: auto; border-collapse: collapse; }
 .exam-view th, .exam-view td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; }
 .exam-view pre { overflow-x: auto; padding: 18px; border-radius: 18px; background: var(--soft); }
-.exam-view blockquote { margin: 20px 0; padding: 16px 18px; border-radius: 18px; background: var(--tint); }
-.exam-view blockquote p { margin: 0 0 4px; font-size: 15.5px; white-space: pre-line; }
-.exam-view blockquote strong { color: var(--acct); }
-.exam-view blockquote:not(:has(h5)) > p:first-child > strong:first-child::before { content: "ⓘ "; }
-.exam-view blockquote:has(h5) { background: var(--rt); border-left: 5px solid var(--r); }
-.exam-view blockquote h5 { margin: 0 0 2px; font-size: 14.5px; font-weight: 700; color: var(--r); }
-.exam-view blockquote h5::before { content: "★ "; }
-.exam-view blockquote h5 + p { color: var(--mut); font-size: 13px; }
-.exam-view blockquote > :last-child { margin-bottom: 0; }
 .exam-view .summary-card { padding: 16px 20px; }
 .exam-view .summary-head { display: flex; gap: 10px; align-items: center; margin: 4px 0 2px; }
 .exam-view .summary-num { flex: none; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 9px; background: var(--acc); color: #fff; font-size: 15px; font-weight: 700; line-height: 28px; text-align: center; }

@@ -2,7 +2,6 @@
 .course-page h2 { margin: 20px 4px 2px; font-size: 25px; overflow-wrap: anywhere; }
 .course-page .meta { margin: 0 4px; font-size: 14px; color: var(--mut); }
 .course-page .seg { margin: 18px 0 14px; }
-.course-page .materials { margin-top: 0; }
 .course-page .cta, .course-page .upload { margin: 16px 0 0; }
 .course-page .upload ~ .course-status, .course-page .upload ~ .course-error { margin: 12px 0 0; }
 .course-page .rows li { position: relative; }
