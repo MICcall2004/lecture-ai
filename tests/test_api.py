@@ -908,3 +908,30 @@ def test_delete_all_courses_empty_and_without_timetable(tmp_path: Path) -> None:
     assert res.status_code == 204
     assert not (data_dir / "timetable.json").exists()
     assert client.get("/api/courses").json() == []
+
+
+def test_invalid_course_path_returns_404_for_note_exam_and_retry(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    for method, url in (
+        ("GET", "/api/courses/%2E%2E/lectures/x/note"),
+        ("GET", "/api/courses/%2E%2E/exams/exam"),
+        ("POST", "/api/courses/%2E%2E/lectures/x/retry"),
+    ):
+        res = client.request(method, url)
+        assert res.status_code == 404
+        assert res.json()["detail"] == "과목을 찾을 수 없습니다."
+
+
+def test_delete_course_rejects_case_mismatch_and_keeps_folder(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("demo", data_dir)
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses/Demo")
+
+    assert res.status_code == 404
+    assert (data_dir / "demo").is_dir()
+    assert client.get("/api/courses").json() == ["demo"]
+    assert not (data_dir / ".trash").exists()
