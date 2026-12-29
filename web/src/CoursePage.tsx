@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import ExamList from './ExamList.tsx'
 import LectureList from './LectureList.tsx'
 import MaterialList from './MaterialList.tsx'
+import { useSummary } from './useSummary.ts'
 import './course.css'
-
-type Summary = { name: string; lectures: { id: string }[]; materials: number; exams: number }
 
 export default function CoursePage({
   course,
@@ -23,38 +22,17 @@ export default function CoursePage({
   onOpen: (path: string) => void
   openPath?: string
 }) {
-  const initialSummaries: Summary[] = []
-  const [summaries, setSummaries] = useState(initialSummaries)
+  const { summary: courses, failed, reload } = useSummary()
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [createdCount, setCreatedCount] = useState(0)
   const [editing, setEditing] = useState(false)
-  const summary = summaries.find((item) => item.name === course)
+  const summary = failed ? undefined : courses.find((item) => item.name === course)
   const tabs = [
     { id: 'lectures', label: '강의', count: summary?.lectures.length },
     { id: 'materials', label: '자료', count: summary?.materials },
     { id: 'exams', label: '시험', count: summary?.exams },
   ]
-
-  useEffect(() => {
-    let active = true
-    async function loadSummaries() {
-      try {
-        const res = await fetch('/api/summary')
-        if (!res.ok) throw new Error()
-        const data: Summary[] = await res.json()
-        if (active) setSummaries(data)
-      } catch {
-        if (active) setSummaries([])
-      }
-    }
-    loadSummaries()
-    const timer = setInterval(loadSummaries, 3000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [createdCount])
 
   async function createExam() {
     setCreating(true)
@@ -63,6 +41,7 @@ export default function CoursePage({
       const res = await fetch(`/api/courses/${encodeURIComponent(course)}/exams`, { method: 'POST' })
       if (res.status === 202) {
         setCreatedCount((count) => count + 1)
+        reload()
         onTab('exams')
       } else {
         setCreateError(res.status === 400 ? '노트가 없어서 만들 수 없어요' : '만들지 못했어요')

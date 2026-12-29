@@ -3,11 +3,10 @@ import Calendar, { localDate } from './Calendar.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
+import { useSummary, type CourseSummary, type Lecture } from './useSummary.ts'
 import WeekList from './WeekList.tsx'
 import './home.css'
 
-type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
-type CourseSummary = { name: string; lectures: Lecture[]; materials: number; exams: number }
 const VIEW_KEY = 'calendar-view'
 const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 
@@ -49,34 +48,17 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
   entries?: Entry[]
   term?: Term | null
 }) {
-  const initialSummary: CourseSummary[] = []
-  const [summary, setSummary] = useState(initialSummary)
-  const [loaded, setLoaded] = useState(false)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const { summary, loaded, failed, reload } = useSummary()
   const [view, setView] = useState(readView)
   const [switched, setSwitched] = useState(false)
   const [selected, setSelected] = useState('')
   const [uploadDate, setUploadDate] = useState('')
   const [uploadCourse, setUploadCourse] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
-    let active = true
-    async function loadSummary() {
-      try {
-        const res = await fetch('/api/summary')
-        if (!res.ok) throw new Error()
-        const data: CourseSummary[] = await res.json()
-        if (active) { setSummary(data); setLoaded(true); setLoadFailed(false); if (data.length === 0) setDeleting(false) }
-      } catch {
-        if (active) setLoadFailed(true)
-      }
-    }
-    loadSummary()
-    const timer = setInterval(loadSummary, 3000)
-    return () => { active = false; clearInterval(timer) }
-  }, [reloadCount])
+    if (summary.length === 0) setDeleting(false)
+  }, [summary.length])
 
   function switchView(next: string) {
     if (next === view) return
@@ -87,7 +69,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
 
   function handleDeleted(all = false) {
     if (all) setDeleting(false)
-    setReloadCount((count) => count + 1)
+    reload()
     onDeleted?.()
   }
 
@@ -117,7 +99,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
         <p className="term">{termLabel(now, term)}</p>
         <h2 className="hero">수업 녹음만 올리면,<br />강의노트부터 시험 정리까지</h2>
       </div>
-      {loadFailed && <p className="error" role="alert">목록을 불러오지 못했어요</p>}
+      {failed && <p className="error" role="alert">목록을 불러오지 못했어요</p>}
       <div className="tt-bar">
         <div className="view-toggle" data-view={view}>
           <button type="button" aria-pressed={view === 'month'} onClick={() => switchView('month')}>달</button>
@@ -179,7 +161,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
             {summary.length > 0 && <button type="button" className="del-toggle" aria-label={deleting ? undefined : '과목 삭제'} aria-pressed={deleting} onClick={() => setDeleting((v) => !v)}>{deleting ? '완료' : trashIcon}</button>}
           </div>
         </div>
-        {!loaded && !loadFailed && <p className="empty">불러오는 중…</p>}
+        {!loaded && !failed && <p className="empty">불러오는 중…</p>}
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
           <ul className="rows">
@@ -208,7 +190,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
       )}
       {view === 'month' && selected && <div className="bar"><button type="button" className="cta" onClick={() => { setUploadDate(selected); setUploadCourse('') }}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {uploadDate && (
-        <UploadSheet date={uploadDate} courses={summary.map((course) => course.name)} entries={entries} classes={uploadClasses} onClose={() => { setUploadDate(''); setUploadCourse('') }} onUploaded={() => { setUploadDate(''); setUploadCourse(''); setReloadCount((count) => count + 1) }} />
+        <UploadSheet date={uploadDate} courses={summary.map((course) => course.name)} entries={entries} classes={uploadClasses} onClose={() => { setUploadDate(''); setUploadCourse('') }} onUploaded={() => { setUploadDate(''); setUploadCourse(''); reload() }} />
       )}
     </div>
   )
