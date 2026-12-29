@@ -39,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   fetchMock.mockClear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -85,6 +86,7 @@ test('opens exam in ExamView, returns to exam tab, and reopens course at lecture
 })
 
 test('opens lecture from home and goes back to its course', async () => {
+  localStorage.setItem('calendar-view', 'month')
   render(<App />)
   await screen.findByRole('button', { name: /^영어 회화/ })
   fireEvent.click(screen.getByRole('button', { name: '21일 영어 회화 녹음 있음' }))
@@ -105,6 +107,7 @@ function renderWide() {
 }
 
 test('wide first screen shows sidebar and calendar without the list pane', async () => {
+  localStorage.setItem('calendar-view', 'month')
   const sidebar = renderWide()
   expect(await sidebar.findByRole('button', { name: /영어 회화/ })).toBeTruthy()
   expect(sidebar.getByRole('button', { name: '달력 홈' })).toBeTruthy()
@@ -114,6 +117,7 @@ test('wide first screen shows sidebar and calendar without the list pane', async
 })
 
 test('wide screen keeps the lecture list while a note is open and returns home', async () => {
+  localStorage.setItem('calendar-view', 'month')
   const sidebar = renderWide()
   fireEvent.click(await sidebar.findByRole('button', { name: /영어 회화/ }))
   fireEvent.click(await screen.findByRole('button', { name: '운영체제 개요' }))
@@ -287,6 +291,7 @@ test('sidebar, course heading, and toolbar crumb show the same Korean title', as
 })
 
 test('home course list and upload sheet show Korean title and upload to folder name URL', async () => {
+  localStorage.setItem('calendar-view', 'month')
   const timetable = {
     courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
   }
@@ -316,6 +321,7 @@ test('home course list and upload sheet show Korean title and upload to folder n
 })
 
 test('saving timetable from home updates displayed course names without reload', async () => {
+  localStorage.setItem('calendar-view', 'month')
   let timetable = {
     courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],
   }
@@ -422,6 +428,7 @@ test('keeps TimetableEditor inputs when switching between narrow and wide layout
 })
 
 test('passes loaded term to home and clears both entries and term when reload fails', async () => {
+  localStorage.setItem('calendar-view', 'month')
   let timetable = {
     term: { start: '2026-09-01', end: '2026-12-19' },
     courses: [{ course: 'ml', title: '기계학습', slots: [{ day: 0, start: '09:00', end: '10:15' }] }],

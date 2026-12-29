@@ -4,9 +4,15 @@
 .home .hint { margin: 0 0 14px; text-align: center; font-size: 14px; color: var(--mut); }
 .home .empty { margin: 0; padding: 18px 0; text-align: center; font-size: 14px; color: var(--mut); }
 .home .error { margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; background: var(--rt); color: var(--r); font-size: 14px; font-weight: 600; }
-.home .tt-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.home .tt-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.home .view-toggle { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 12px; background: var(--seg); }
+.home .view-toggle::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9px; background: var(--sur); box-shadow: 0 1px 3px #0001; transform: translateX(0); transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
+.home .view-toggle[data-view="week"]::before { transform: translateX(100%); }
+.home .view-toggle button { position: relative; z-index: 1; min-width: 44px; min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--mut); transition: color 200ms; }
+.home .view-toggle button[aria-pressed="true"] { color: var(--ink); }
+.home .view-body.switched { animation: view-rise 180ms ease-out; }
 .home .ch-end { display: flex; align-items: center; gap: 6px; }
-.home > .card .rows li { padding: 0; }
+.home .card .rows li { padding: 0; }
 .home .row { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 14px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .home button.row { cursor: pointer; }
 .home .row > div { flex: 1; min-width: 0; }
@@ -18,3 +24,8 @@
 .home .del-all .del { width: 100%; background: none; color: var(--r); }
 .home .bar { position: sticky; bottom: 12px; margin-top: 14px; }
 @media (min-width: 601px) { .home .intro { display: block; } }
+@keyframes view-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .home .view-toggle::before, .home .view-toggle button { transition: none; }
+  .home .view-body.switched { animation: none; }
+}

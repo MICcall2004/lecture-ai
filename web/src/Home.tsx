@@ -3,11 +3,17 @@ import Calendar, { localDate } from './Calendar.tsx'
 import DeleteButton from './DeleteButton.tsx'
 import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
+import WeekList from './WeekList.tsx'
 import './home.css'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 type CourseSummary = { name: string; lectures: Lecture[]; materials: number; exams: number }
+const VIEW_KEY = 'calendar-view'
 const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+
+function readView() {
+  try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'week' } catch { return 'week' }
+}
 
 function termLabel(now: Date) {
   const year = now.getFullYear()
@@ -43,8 +49,11 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
   const [summary, setSummary] = useState(initialSummary)
   const [loaded, setLoaded] = useState(false)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [view, setView] = useState(readView)
+  const [switched, setSwitched] = useState(false)
   const [selected, setSelected] = useState('')
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [uploadDate, setUploadDate] = useState('')
+  const [uploadCourse, setUploadCourse] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [reloadCount, setReloadCount] = useState(0)
 
@@ -65,6 +74,13 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
     return () => { active = false; clearInterval(timer) }
   }, [reloadCount])
 
+  function switchView(next: string) {
+    if (next === view) return
+    setView(next)
+    setSwitched(true)
+    try { localStorage.setItem(VIEW_KEY, next) } catch {}
+  }
+
   function handleDeleted(all = false) {
     if (all) setDeleting(false)
     setReloadCount((count) => count + 1)
@@ -72,14 +88,20 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
   }
 
   const now = new Date()
+  const today = localDate(now)
   const lectures = summary.flatMap((course) =>
-    course.lectures.flatMap((lecture) => (lecture.date ? [{ course: course.name, date: lecture.date }] : [])),
+    course.lectures.flatMap((lecture) =>
+      lecture.date ? [{ course: course.name, id: lecture.id, date: lecture.date, title: lecture.title, status: lecture.status }] : [],
+    ),
   )
   const dayLectures = summary.flatMap((course) => {
     const color = courseColor(course.name, entries)
     return course.lectures.filter((lecture) => selected && lecture.date === selected).map((lecture) => ({ course: course.name, color, lecture }))
   })
   const dayClasses = selected && inTerm(selected, term) ? classesOn(entries, selected, now) : []
+  const uploadClasses = uploadDate && inTerm(uploadDate, term)
+    ? classesOn(entries, uploadDate, now).filter((item) => !uploadCourse || item.course === uploadCourse)
+    : []
   const recordedCourses = new Set(dayLectures.map(({ course }) => course))
   const planned = dayClasses.filter((item) => !recordedCourses.has(item.course))
   const [selYear, selMonth, selDay] = selected ? selected.split('-').map(Number) : [0, 0, 0]
@@ -93,46 +115,58 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
       </div>
       {loadFailed && <p className="error" role="alert">목록을 불러오지 못했어요</p>}
       <div className="tt-bar">
+        <div className="view-toggle" data-view={view}>
+          <button type="button" aria-pressed={view === 'month'} onClick={() => switchView('month')}>달</button>
+          <button type="button" aria-pressed={view === 'week'} onClick={() => switchView('week')}>주</button>
+        </div>
         <button type="button" className="pill" onClick={() => onOpenTimetable?.(summary.map((course) => course.name))}>시간표</button>
       </div>
-      <Calendar today={localDate(now)} selected={selected} entries={entries} term={term} lectures={lectures} onSelect={setSelected} />
-      {!selected ? (
-        <p className="hint">날짜를 누르면 그날 녹음을 올릴 수 있어요</p>
-      ) : (
-        <section className="card">
-          <div className="ch"><h3>{selMonth}월 {selDay}일 {weekday}요일</h3><small>강의 {dayLectures.length}개</small></div>
-          {dayLectures.length === 0 && planned.length === 0 ? <p className="empty">이 날은 강의가 없어요</p> : (
-            <ul className="rows">
-              {dayLectures.map(({ course, color, lecture }) => {
-                const label = courseLabel(course, entries)
-                const done = lecture.status === 'done'
-                const title = done && lecture.title ? lecture.title : `${selMonth}월 ${selDay}일 강의`
-                const status = statusText(lecture.status)
-                const body = (
-                  <>
-                    <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
-                    <div><b>{title}</b><small>{status ? `${label} · ${status}` : label}</small></div>
-                    {done && <span className="chev" aria-hidden="true">›</span>}
-                  </>
-                )
-                return <li key={`${course}-${lecture.id}`}>{done ? <button type="button" className="row" onClick={() => onOpenLecture(course, lecture.id)}>{body}</button> : <div className="row">{body}</div>}</li>
-              })}
-              {planned.map((item, index) => {
-                const label = item.title || item.course
-                const color = courseColor(item.course, entries)
-                return (
-                  <li key={`plan-${item.course}-${item.start}-${index}`}>
-                    <div className="row planned">
-                      <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
-                      <div><b>{label}</b><small>{`${item.start}–${item.end} · 녹음 없음`}</small></div>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
-      )}
+      <div key={view} className={switched ? 'view-body switched' : 'view-body'}>
+        {view === 'week' ? (
+          <WeekList today={today} entries={entries} term={term} lectures={lectures} onOpenLecture={onOpenLecture} onUpload={(date, course) => { setUploadDate(date); setUploadCourse(course) }} />
+        ) : (
+          <>
+            <Calendar today={today} selected={selected} entries={entries} term={term} lectures={lectures} onSelect={setSelected} />
+            {!selected ? (
+              <p className="hint">날짜를 누르면 그날 녹음을 올릴 수 있어요</p>
+            ) : (
+              <section className="card">
+                <div className="ch"><h3>{selMonth}월 {selDay}일 {weekday}요일</h3><small>강의 {dayLectures.length}개</small></div>
+                {dayLectures.length === 0 && planned.length === 0 ? <p className="empty">이 날은 강의가 없어요</p> : (
+                  <ul className="rows">
+                    {dayLectures.map(({ course, color, lecture }) => {
+                      const label = courseLabel(course, entries)
+                      const done = lecture.status === 'done'
+                      const title = done && lecture.title ? lecture.title : `${selMonth}월 ${selDay}일 강의`
+                      const status = statusText(lecture.status)
+                      const body = (
+                        <>
+                          <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                          <div><b>{title}</b><small>{status ? `${label} · ${status}` : label}</small></div>
+                          {done && <span className="chev" aria-hidden="true">›</span>}
+                        </>
+                      )
+                      return <li key={`${course}-${lecture.id}`}>{done ? <button type="button" className="row" onClick={() => onOpenLecture(course, lecture.id)}>{body}</button> : <div className="row">{body}</div>}</li>
+                    })}
+                    {planned.map((item, index) => {
+                      const label = item.title || item.course
+                      const color = courseColor(item.course, entries)
+                      return (
+                        <li key={`plan-${item.course}-${item.start}-${index}`}>
+                          <div className="row planned">
+                            <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
+                            <div><b>{label}</b><small>{`${item.start}–${item.end} · 녹음 없음`}</small></div>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
+            )}
+          </>
+        )}
+      </div>
       <section className="card courses">
         <div className="ch">
           <h3>내 과목</h3>
@@ -168,9 +202,9 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onD
           <DeleteButton url="/api/courses" label="과목 전체" text="과목 전체 삭제" question={`과목 ${summary.length}개를 삭제할까요?`} onDeleted={() => handleDeleted(true)} />
         </div>
       )}
-      {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
-      {sheetOpen && selected && (
-        <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} classes={dayClasses} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />
+      {view === 'month' && selected && <div className="bar"><button type="button" className="cta" onClick={() => { setUploadDate(selected); setUploadCourse('') }}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
+      {uploadDate && (
+        <UploadSheet date={uploadDate} courses={summary.map((course) => course.name)} entries={entries} classes={uploadClasses} onClose={() => { setUploadDate(''); setUploadCourse('') }} onUploaded={() => { setUploadDate(''); setUploadCourse(''); setReloadCount((count) => count + 1) }} />
       )}
     </div>
   )
