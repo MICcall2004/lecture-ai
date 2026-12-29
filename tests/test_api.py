@@ -935,3 +935,76 @@ def test_delete_course_rejects_case_mismatch_and_keeps_folder(tmp_path: Path) ->
     assert (data_dir / "demo").is_dir()
     assert client.get("/api/courses").json() == ["demo"]
     assert not (data_dir / ".trash").exists()
+
+
+def test_blocks_cross_site_and_same_site_mutations(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text("# 노트", encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+
+    for fetch_site in ("cross-site", "same-site"):
+        res = client.post(
+            "/api/courses/os/exams",
+            headers={"Sec-Fetch-Site": fetch_site},
+        )
+        assert res.status_code == 403
+        assert res.json()["detail"]
+
+    assert jobs.list_jobs("os", db_path=data_dir / "jobs.db") == []
+
+    delete_res = client.delete(
+        "/api/courses/os",
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert delete_res.status_code == 403
+    assert delete_res.json()["detail"]
+    assert (data_dir / "os").is_dir()
+
+    put_res = client.put(
+        "/api/timetable",
+        json={"courses": [], "term": None},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert put_res.status_code == 403
+    assert put_res.json()["detail"]
+    assert not (data_dir / "timetable.json").exists()
+
+
+def test_allows_same_origin_none_missing_header_and_safe_methods(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    (data_dir / "os" / "notes" / "2026-12-25-1.md").write_text("# 노트", encoding="utf-8")
+    client = TestClient(create_app(data_dir=data_dir))
+    today = date.today()
+
+    same_origin = client.post(
+        "/api/courses/os/exams",
+        headers={"Sec-Fetch-Site": "same-origin"},
+    )
+    assert same_origin.status_code == 202
+    assert same_origin.json() == {"name": "exam"}
+
+    no_header = client.post("/api/courses/os/exams")
+    assert no_header.status_code == 202
+    assert no_header.json() == {"name": f"exam-{today}"}
+
+    none_site = client.post(
+        "/api/courses/os/exams",
+        headers={"Sec-Fetch-Site": "none"},
+    )
+    assert none_site.status_code == 202
+    assert none_site.json() == {"name": f"exam-{today}-2"}
+
+    cross_site_get = client.get(
+        "/api/courses/os/exams",
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert cross_site_get.status_code == 200
+
+    assert (
+        client.head("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 405
+    )
+    assert (
+        client.options("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 405
+    )
