@@ -22,9 +22,9 @@ def transcribe_course(
         raise FileExistsError(output_path)
 
     result = local_mlx.transcribe(audio_path)
-    output_path.write_text(
+    storage.write_text_atomic(
+        output_path,
         json.dumps(result, ensure_ascii=False, indent=2),
-        encoding="utf-8",
     )
     return output_path
 

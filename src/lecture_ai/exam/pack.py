@@ -6,7 +6,13 @@ from pathlib import Path
 
 from lecture_ai.exam import quiz
 from lecture_ai.notes import llm
-from lecture_ai.storage import DEFAULT_DATA_DIR, course_dir, get_dir, list_pdfs
+from lecture_ai.storage import (
+    DEFAULT_DATA_DIR,
+    course_dir,
+    get_dir,
+    list_pdfs,
+    write_text_atomic,
+)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "exam.md"
 IMAGE_PROMPT_PATH = Path(__file__).parent / "prompts" / "image.md"
@@ -77,5 +83,5 @@ def make_exam_pack(
         course_path / "exam_images" / name,
     )
     quiz.make_quiz(notes, documents, course_path / "exam_quizzes" / f"{name}.json")
-    output_path.write_text(exam, encoding="utf-8")
+    write_text_atomic(output_path, exam)
     return output_path

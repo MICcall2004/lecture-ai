@@ -3,6 +3,7 @@
 from datetime import datetime
 from pathlib import Path
 import shutil
+import tempfile
 
 DEFAULT_DATA_DIR: Path = Path(__file__).resolve().parents[2] / "data"
 SUBDIRS: tuple[str, ...] = ("audio", "transcripts", "notes", "materials")
@@ -84,3 +85,24 @@ def move_to_trash(paths: list[Path], data_dir: Path) -> None:
         dest = trash_root / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(path, dest)
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    """같은 폴더의 임시 파일에 UTF-8로 쓴 뒤 이름을 바꿔 저장한다."""
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=".",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_path = Path(tmp.name)
+            tmp.write(text)
+        tmp_path.replace(path)
+    except BaseException:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+        raise

@@ -4,7 +4,6 @@ from datetime import date
 import json
 from pathlib import Path
 import re
-import tempfile
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -100,23 +99,10 @@ def save_timetable(data_dir: Path, timetable: dict) -> None:
     root.mkdir(parents=True, exist_ok=True)
     for entry in data["courses"]:
         storage.ensure_course_dirs(entry["course"], root)
-    tmp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=root,
-            prefix=".timetable-",
-            suffix=".tmp",
-            delete=False,
-        ) as tmp:
-            tmp_path = Path(tmp.name)
-            json.dump(data, tmp, ensure_ascii=False)
-        tmp_path.replace(root / TIMETABLE_FILENAME)
-    except Exception:
-        if tmp_path is not None:
-            tmp_path.unlink(missing_ok=True)
-        raise
+    storage.write_text_atomic(
+        root / TIMETABLE_FILENAME,
+        json.dumps(data, ensure_ascii=False),
+    )
 
 
 def parse_timetable(text: str) -> list[dict]:
