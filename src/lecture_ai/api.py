@@ -78,7 +78,12 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
     exam_lock = threading.Lock()
 
     def course_path_or_404(course: str) -> Path:
-        course_path = storage.course_dir(course, data_dir)
+        if course.startswith("."):
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        try:
+            course_path = storage.course_dir(course, data_dir)
+        except ValueError:
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         if not course_path.is_dir():
             raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
         return course_path
@@ -86,16 +91,44 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
     def course_jobs(course: str, kind: str) -> list[dict]:
         return [job for job in jobs.list_jobs(course, db_path=db_path) if job["kind"] == kind]
 
+    def ensure_no_active_jobs(course: str) -> None:
+        if any(
+            job["status"] not in {"done", "failed"}
+            for job in jobs.list_jobs(course, db_path=db_path)
+        ):
+            raise HTTPException(
+                status_code=409, detail="진행 중인 작업이 있어 삭제할 수 없습니다."
+            )
+
     @app.get("/api/courses")
     def list_courses() -> list[str]:
         if not data_dir.is_dir():
             return []
-        return sorted(entry.name for entry in data_dir.iterdir() if entry.is_dir())
+        return sorted(
+            entry.name
+            for entry in data_dir.iterdir()
+            if entry.is_dir() and not entry.name.startswith(".")
+        )
 
     @app.post("/api/courses", status_code=201)
     def create_course(body: CourseCreate) -> dict[str, str]:
         storage.ensure_course_dirs(body.name, data_dir)
         return {"name": body.name}
+
+    @app.delete("/api/courses/{course}", status_code=204)
+    def delete_course(course: str) -> None:
+        if course not in list_courses():
+            raise HTTPException(status_code=404, detail="과목을 찾을 수 없습니다.")
+        course_path = course_path_or_404(course)
+        ensure_no_active_jobs(course)
+        storage.move_to_trash([course_path], data_dir)
+        jobs.delete_jobs(course, db_path=db_path)
+        current = timetable.load_timetable(data_dir)
+        remaining = [entry for entry in current["courses"] if entry["course"] != course]
+        if len(remaining) != len(current["courses"]):
+            timetable.save_timetable(
+                data_dir, {"courses": remaining, "term": current["term"]}
+            )
 
     @app.get("/api/courses/{course}/lectures")
     def list_lectures(course: str) -> list[dict[str, str | None]]:
@@ -163,6 +196,23 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
             raise
         return {"id": lecture_id}
 
+    @app.delete("/api/courses/{course}/lectures/{lecture_id}", status_code=204)
+    def delete_lecture(course: str, lecture_id: str) -> None:
+        course_path_or_404(course)
+        audio_dir = storage.get_dir(course, "audio", data_dir)
+        if not any(p.stem == lecture_id for p in _audio_files(audio_dir)):
+            raise HTTPException(status_code=404, detail="강의를 찾을 수 없습니다.")
+        ensure_no_active_jobs(course)
+        paths = [
+            p
+            for subdir in ("audio", "transcripts", "notes")
+            if (d := storage.get_dir(course, subdir, data_dir)).is_dir()
+            for p in d.iterdir()
+            if p.is_file() and not p.name.startswith(".") and p.stem == lecture_id
+        ]
+        storage.move_to_trash(paths, data_dir)
+        jobs.delete_jobs(course, kind="lecture", target=lecture_id, db_path=db_path)
+
     @app.post("/api/courses/{course}/lectures/{lecture_id}/retry", status_code=202)
     def retry_lecture(course: str, lecture_id: str) -> dict[str, str]:
         audio_dir = storage.get_dir(course, "audio", data_dir)
@@ -214,6 +264,15 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
             raise
         return {"name": name}
 
+    @app.delete("/api/courses/{course}/materials/{name}", status_code=204)
+    def delete_material(course: str, name: str) -> None:
+        if name not in list_materials(course):
+            raise HTTPException(status_code=404, detail="자료를 찾을 수 없습니다.")
+        ensure_no_active_jobs(course)
+        storage.move_to_trash(
+            [storage.get_dir(course, "materials", data_dir) / name], data_dir
+        )
+
     @app.get("/api/courses/{course}/exams")
     def list_exams(course: str) -> list[dict[str, str | None]]:
         course_path = course_path_or_404(course)
@@ -257,6 +316,22 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
             "markdown": exam_path.read_text(encoding="utf-8"),
             "quiz": _read_quiz(course_path / "exam_quizzes" / f"{name}.json"),
         }
+
+    @app.delete("/api/courses/{course}/exams/{name}", status_code=204)
+    def delete_exam(course: str, name: str) -> None:
+        course_path = course_path_or_404(course)
+        if not any(item["name"] == name for item in list_exams(course)):
+            raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
+        ensure_no_active_jobs(course)
+        storage.move_to_trash(
+            [
+                course_path / f"{name}.md",
+                course_path / "exam_images" / name,
+                course_path / "exam_quizzes" / f"{name}.json",
+            ],
+            data_dir,
+        )
+        jobs.delete_jobs(course, kind="exam", target=name, db_path=db_path)
 
     @app.get("/api/courses/{course}/exam_images/{name}/{number}.jpg")
     def get_exam_image(course: str, name: str, number: int) -> FileResponse:

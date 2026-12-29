@@ -1,6 +1,8 @@
 """data/<과목>/{audio,transcripts,notes,materials}/ 경로 규칙."""
 
+from datetime import datetime
 from pathlib import Path
+import shutil
 
 DEFAULT_DATA_DIR: Path = Path(__file__).resolve().parents[2] / "data"
 SUBDIRS: tuple[str, ...] = ("audio", "transcripts", "notes", "materials")
@@ -55,3 +57,16 @@ def ensure_course_dirs(
         subdir: get_dir(course, subdir, data_dir=data_dir, create=True)
         for subdir in SUBDIRS
     }
+
+
+def move_to_trash(paths: list[Path], data_dir: Path) -> None:
+    """지정한 파일·폴더를 data_dir/.trash 아래로 상대 경로를 유지해 옮긴다."""
+    root = Path(data_dir).resolve()
+    trash_root = root / ".trash" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    for path in paths:
+        if not path.exists():
+            continue
+        rel = path.resolve().relative_to(root)
+        dest = trash_root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(path, dest)

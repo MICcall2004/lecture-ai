@@ -2,7 +2,14 @@
 
 from pathlib import Path
 
-from lecture_ai.jobs import add_job, list_jobs, next_queued, requeue_interrupted, set_status
+from lecture_ai.jobs import (
+    add_job,
+    delete_jobs,
+    list_jobs,
+    next_queued,
+    requeue_interrupted,
+    set_status,
+)
 
 
 def test_add_job_and_next_queued(tmp_path: Path) -> None:
@@ -77,3 +84,33 @@ def test_requeue_interrupted_only_resets_running_jobs(tmp_path: Path) -> None:
 
     statuses = [job["status"] for job in list_jobs("bio101", db_path=db_path)]
     assert statuses == ["queued", "queued", "queued", "done", "failed"]
+
+
+def test_delete_jobs_filters_by_course_kind_and_target(tmp_path: Path) -> None:
+    db_path = tmp_path / "jobs.db"
+    add_job("os", "lecture", "2026-12-21-1", db_path=db_path)
+    add_job("os", "lecture", "2026-12-21-2", db_path=db_path)
+    add_job("os", "exam", "exam", db_path=db_path)
+    add_job("ml", "lecture", "2026-12-21-1", db_path=db_path)
+
+    delete_jobs("os", kind="lecture", target="2026-12-21-1", db_path=db_path)
+    assert [(j["kind"], j["target"]) for j in list_jobs("os", db_path=db_path)] == [
+        ("lecture", "2026-12-21-2"),
+        ("exam", "exam"),
+    ]
+    assert len(list_jobs("ml", db_path=db_path)) == 1
+
+    delete_jobs("os", kind="exam", db_path=db_path)
+    assert [(j["kind"], j["target"]) for j in list_jobs("os", db_path=db_path)] == [
+        ("lecture", "2026-12-21-2"),
+    ]
+
+    delete_jobs("os", db_path=db_path)
+    assert list_jobs("os", db_path=db_path) == []
+    assert len(list_jobs("ml", db_path=db_path)) == 1
+
+
+def test_delete_jobs_missing_db_is_noop(tmp_path: Path) -> None:
+    db_path = tmp_path / "jobs.db"
+    delete_jobs("os", db_path=db_path)
+    assert not db_path.exists()
