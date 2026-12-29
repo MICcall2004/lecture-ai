@@ -115,6 +115,22 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
         storage.ensure_course_dirs(body.name, data_dir)
         return {"name": body.name}
 
+    @app.delete("/api/courses", status_code=204)
+    def delete_all_courses() -> None:
+        courses = list_courses()
+        if not courses:
+            return
+        for course in courses:
+            ensure_no_active_jobs(course)
+        current = timetable.load_timetable(data_dir)
+        storage.move_to_trash(
+            [storage.course_dir(course, data_dir) for course in courses], data_dir
+        )
+        for course in courses:
+            jobs.delete_jobs(course, db_path=db_path)
+        if current["courses"]:
+            timetable.save_timetable(data_dir, {"courses": [], "term": current["term"]})
+
     @app.delete("/api/courses/{course}", status_code=204)
     def delete_course(course: str) -> None:
         if course not in list_courses():

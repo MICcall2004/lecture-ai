@@ -792,3 +792,119 @@ def test_delete_missing_and_traversal_or_hidden_names_returns_404_or_405(tmp_pat
     assert list((data_dir / ".trash").iterdir()) == [data_dir / ".trash" / "keep.txt"]
     assert (data_dir / "os" / "audio" / ".DS_Store").is_file()
     assert (data_dir / "os" / "materials" / ".hidden.pdf").is_file()
+
+
+def test_delete_all_courses_moves_all_to_same_trash_clears_jobs_and_keeps_term(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("os", data_dir)
+    storage.ensure_course_dirs("ml", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"os-audio")
+    (data_dir / "ml" / "notes" / "2026-12-25-1.md").write_text("# ML", encoding="utf-8")
+    os_job = jobs.add_job("os", "lecture", "2026-12-25-1", db_path=db_path)
+    jobs.set_status(os_job, "done", db_path=db_path)
+    ml_job = jobs.add_job("ml", "exam", "exam", db_path=db_path)
+    jobs.set_status(ml_job, "failed", error="err", db_path=db_path)
+
+    timetable.save_timetable(
+        data_dir,
+        {
+            "courses": [
+                {
+                    "course": "os",
+                    "title": "운영체제",
+                    "slots": [{"day": 0, "start": "09:00", "end": "10:30"}],
+                },
+                {
+                    "course": "ml",
+                    "title": "기계학습",
+                    "slots": [{"day": 1, "start": "11:00", "end": "12:30"}],
+                },
+            ],
+            "term": {"start": "2026-09-01", "end": "2026-12-20"},
+        },
+    )
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses")
+    assert res.status_code == 204
+    assert res.content == b""
+
+    stamps = _trash_stamps(data_dir)
+    assert len(stamps) == 1
+    assert (stamps[0] / "os" / "audio" / "2026-12-25-1.m4a").read_bytes() == b"os-audio"
+    assert (stamps[0] / "ml" / "notes" / "2026-12-25-1.md").read_text(encoding="utf-8") == "# ML"
+    assert not (data_dir / "os").exists()
+    assert not (data_dir / "ml").exists()
+    assert jobs.list_jobs("os", db_path=db_path) == []
+    assert jobs.list_jobs("ml", db_path=db_path) == []
+    assert client.get("/api/timetable").json() == {
+        "courses": [],
+        "term": {"start": "2026-09-01", "end": "2026-12-20"},
+    }
+    assert client.get("/api/courses").json() == []
+
+
+def test_delete_all_courses_returns_409_when_any_course_has_active_job(
+    tmp_path: Path,
+) -> None:
+    data_dir = tmp_path / "data"
+    storage.ensure_course_dirs("ml", data_dir)
+    storage.ensure_course_dirs("os", data_dir)
+    db_path = data_dir / "jobs.db"
+
+    (data_dir / "ml" / "audio" / "2026-12-25-1.m4a").write_bytes(b"ml")
+    (data_dir / "os" / "audio" / "2026-12-25-1.m4a").write_bytes(b"os")
+    ml_job = jobs.add_job("ml", "lecture", "2026-12-25-1", db_path=db_path)
+    jobs.set_status(ml_job, "done", db_path=db_path)
+    jobs.add_job("os", "lecture", "2026-12-25-1", db_path=db_path)
+
+    expected_timetable = {
+        "courses": [
+            {
+                "course": "ml",
+                "title": "기계학습",
+                "slots": [{"day": 1, "start": "11:00", "end": "12:30"}],
+            },
+            {
+                "course": "os",
+                "title": "운영체제",
+                "slots": [{"day": 0, "start": "09:00", "end": "10:30"}],
+            },
+        ],
+        "term": {"start": "2026-09-01", "end": "2026-12-20"},
+    }
+    timetable.save_timetable(data_dir, expected_timetable)
+
+    client = TestClient(create_app(data_dir=data_dir))
+
+    res = client.delete("/api/courses")
+    assert res.status_code == 409
+    assert res.json()["detail"]
+    assert not (data_dir / ".trash").exists()
+    assert (data_dir / "ml" / "audio" / "2026-12-25-1.m4a").read_bytes() == b"ml"
+    assert (data_dir / "os" / "audio" / "2026-12-25-1.m4a").read_bytes() == b"os"
+    assert client.get("/api/courses").json() == ["ml", "os"]
+    assert client.get("/api/timetable").json() == expected_timetable
+    assert len(jobs.list_jobs("ml", db_path=db_path)) == 1
+    assert len(jobs.list_jobs("os", db_path=db_path)) == 1
+
+
+def test_delete_all_courses_empty_and_without_timetable(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    client = TestClient(create_app(data_dir=data_dir))
+
+    empty_res = client.delete("/api/courses")
+    assert empty_res.status_code == 204
+    assert not (data_dir / ".trash").exists()
+    assert not (data_dir / "timetable.json").exists()
+
+    storage.ensure_course_dirs("os", data_dir)
+    res = client.delete("/api/courses")
+    assert res.status_code == 204
+    assert not (data_dir / "timetable.json").exists()
+    assert client.get("/api/courses").json() == []
