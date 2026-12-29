@@ -14,6 +14,7 @@ def _patch_genai(
     monkeypatch: pytest.MonkeyPatch,
     response_text: str | None,
     captured: dict[str, object] | None = None,
+    error: Exception | None = None,
 ) -> None:
     def generate_content(
         *, model: str, contents: list[object], config: dict[str, object] | None = None
@@ -23,10 +24,14 @@ def _patch_genai(
             captured["contents"] = contents
             if config is not None:
                 captured["config"] = config
+        if error is not None:
+            raise error
         return SimpleNamespace(text=response_text)
 
     class FakeClient:
-        def __init__(self) -> None:
+        def __init__(self, *, http_options: dict[str, object] | None = None) -> None:
+            if captured is not None:
+                captured["http_options"] = http_options
             self.models = SimpleNamespace(generate_content=generate_content)
 
     class FakePart:
@@ -148,6 +153,34 @@ def test_generate_json_raises_when_response_text_is_missing(
 
     with pytest.raises(RuntimeError):
         llm.generate_json("문제 생성", [], {"type": "array"})
+
+
+def test_generate_sets_client_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+    _patch_genai(monkeypatch, "노트", captured=captured)
+
+    llm.generate("정리해줘", [])
+
+    assert captured["http_options"] == {"timeout": 600_000}
+
+
+def test_generate_json_sets_client_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+    _patch_genai(monkeypatch, "[]", captured=captured)
+
+    llm.generate_json("문제 생성", [], {"type": "array"})
+
+    assert captured["http_options"] == {"timeout": 600_000}
+
+
+def test_generate_propagates_timeout_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    timeout_error = TimeoutError("timed out")
+    _patch_genai(monkeypatch, None, error=timeout_error)
+
+    with pytest.raises(TimeoutError) as exc_info:
+        llm.generate("정리해줘", [])
+
+    assert exc_info.value is timeout_error
 
 
 def _patch_genai_image(
