@@ -1,7 +1,7 @@
-mlx-whisper
-pytest
-google-genai
-fastapi
-uvicorn
-httpx
-python-multipart
+mlx-whisper==0.4.3
+pytest==9.2.0
+google-genai==3.12.0
+fastapi==0.168.4
+uvicorn==0.58.0
+httpx==0.29.0
+python-multipart==0.0.37
