@@ -1,0 +1,21 @@
+.week .w-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 8px; }
+.week .w-head button { display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; color: var(--mut); }
+.week .w-days { list-style: none; margin: 0; padding: 0; }
+.week .w-day { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.week .w-date { flex: none; width: 32px; padding-top: 2px; text-align: center; color: var(--mut); line-height: 1.25; }
+.week .w-date span { display: block; font-size: 12px; }
+.week .w-date b { display: block; font-size: 16px; color: var(--ink); }
+.week .w-date.today, .week .w-date.today b { color: var(--acc); }
+.week .w-empty { margin: 0; padding: 10px 0; font-size: 14px; color: var(--mut); }
+.week .w-list { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.week .w-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; text-align: left; }
+.week .w-bar { flex: none; width: 4px; align-self: stretch; min-height: 36px; border-radius: 2px; background: var(--k, var(--mut)); }
+.week .w-bar.plan { background: transparent; border: 1.5px solid var(--k, var(--mut)); }
+.week .w-body { flex: 1; min-width: 0; }
+.week .w-body b { display: block; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.week .w-body b.plan { color: var(--mut); font-weight: 600; }
+.week .w-body small { display: block; font-size: 13px; color: var(--mut); overflow-wrap: anywhere; }
+.week .w-act { flex: none; font-size: 13px; font-weight: 600; color: var(--acct); white-space: nowrap; }
+.week .w-st { flex: none; font-size: 12.5px; color: var(--mut); white-space: nowrap; }
+.week .w-st.err { color: var(--r); }
+.week .w-up { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 10px; background: var(--tint); color: var(--acct); font-size: 13px; font-weight: 700; white-space: nowrap; }
