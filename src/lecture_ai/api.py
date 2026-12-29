@@ -80,8 +80,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.middleware("http")
     async def block_cross_site_requests(request: Request, call_next):
-        fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
-        if request.method.upper() not in SAFE_HTTP_METHODS and fetch_site in BLOCKED_FETCH_SITES:
+        fetch_site = request.headers.get("sec-fetch-site")
+        if request.method not in SAFE_HTTP_METHODS and fetch_site in BLOCKED_FETCH_SITES:
             return JSONResponse(
                 status_code=403,
                 content={"detail": "다른 웹사이트의 요청은 허용되지 않습니다."},

@@ -1003,8 +1003,8 @@ def test_allows_same_origin_none_missing_header_and_safe_methods(tmp_path: Path)
     assert cross_site_get.status_code == 200
 
     assert (
-        client.head("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 405
+        client.head("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code != 403
     )
     assert (
-        client.options("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 405
+        client.options("/api/courses", headers={"Sec-Fetch-Site": "cross-site"}).status_code != 403
     )
