@@ -48,8 +48,8 @@ test('shows text for each status and retry only for failed', async () => {
   const items = await screen.findAllByRole('listitem')
   expect(items.map((item) => item.textContent)).toEqual([
     '12월2112월 21일 강의대기 중처리 중',
-    '12월2012월 20일 강의받아 적는 중처리 중',
-    '12월1912월 19일 강의노트 생성 중처리 중',
+    '12월2012월 20일 강의받아 적는 중…처리 중',
+    '12월1912월 19일 강의노트 쓰는 중…처리 중',
     '12월18경사 하강법노트 완료완료',
     '12월112월 1일 강의Gemini 응답 없음다시 시도',
     'week 4노트 완료완료',

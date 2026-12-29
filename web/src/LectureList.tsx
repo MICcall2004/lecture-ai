@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DeleteButton from './DeleteButton.tsx'
-import FileUpload from './FileUpload.tsx'
+import FileUpload, { lectureUploadError } from './FileUpload.tsx'
+import { statusText } from './useSummary.ts'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 
@@ -17,15 +18,8 @@ function lectureTitle(lecture: Lecture) {
 }
 
 function runningInfo(status: string) {
-  if (status === 'queued') return { text: '대기 중', step: 1 }
-  if (status === 'transcribing') return { text: '받아 적는 중', step: 2 }
-  return { text: '노트 생성 중', step: 3 }
-}
-
-function uploadErrorMessage(status: number) {
-  if (status === 400) return '지원하지 않는 파일 형식이에요'
-  if (status === 413) return '파일이 너무 커요(500MB까지)'
-  return '올리지 못했어요'
+  const step = status === 'queued' ? 1 : status === 'transcribing' ? 2 : 3
+  return { text: statusText(status), step }
 }
 
 function LectureDate({ date, status }: { date: string | null; status: string }) {
@@ -174,7 +168,7 @@ export default function LectureList({
           </ul>
         </div>
       )}
-      <FileUpload id="lecture-upload" label="수업 녹음 올리기" accept=".m4a,.mp3,.wav,.aac,.webm" url={lecturesUrl} errorMessage={uploadErrorMessage} onUploaded={() => setReloadCount((count) => count + 1)} />
+      <FileUpload id="lecture-upload" label="수업 녹음 올리기" accept=".m4a,.mp3,.wav,.aac,.webm" url={lecturesUrl} errorMessage={lectureUploadError} onUploaded={() => setReloadCount((count) => count + 1)} />
     </section>
   )
 }

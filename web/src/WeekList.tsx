@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { localDate } from './Calendar.tsx'
 import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
+import { statusText } from './useSummary.ts'
 import './week.css'
 
 type Lecture = { course: string; id: string; date: string; title: string | null; status: string }
@@ -23,13 +24,6 @@ function weekTitle(first: string, last: string): string {
   const [, m1, d1] = first.split('-').map(Number)
   const [, m2, d2] = last.split('-').map(Number)
   return m1 === m2 ? `${m1}월 ${d1}일 – ${d2}일` : `${m1}월 ${d1}일 – ${m2}월 ${d2}일`
-}
-
-function statusText(status: string): string {
-  if (status === 'queued') return '대기 중'
-  if (status === 'transcribing') return '받아 적는 중…'
-  if (status === 'writing_notes') return '노트 쓰는 중…'
-  return status === 'failed' ? '처리에 실패했어요' : ''
 }
 
 function barClass(color: number | null, plan: boolean): string {
