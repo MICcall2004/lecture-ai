@@ -144,6 +144,33 @@ def test_make_notes_raises_when_output_exists(
     assert not called
 
 
+def test_make_notes_can_retry_after_save_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    data_dir = tmp_path / "data"
+    _write_transcript(data_dir, "eng", "test", "Hello lecture")
+    monkeypatch.setattr(llm, "generate", lambda prompt, documents: "# 강의노트\n내용")
+    original_replace = Path.replace
+
+    def fail_replace(self: Path, target: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="disk full"):
+        generate.make_notes("eng", "test", data_dir=data_dir)
+
+    notes_dir = data_dir / "eng" / "notes"
+    assert not (notes_dir / "test.md").exists()
+    assert list(notes_dir.iterdir()) == []
+
+    monkeypatch.setattr(Path, "replace", original_replace)
+    output_path = generate.make_notes("eng", "test", data_dir=data_dir)
+
+    assert output_path == notes_dir / "test.md"
+    assert output_path.read_text(encoding="utf-8") == "# 강의노트\n내용"
+
+
 def test_prompt_keeps_first_line_title_rule():
     lines = generate.PROMPT_PATH.read_text(encoding="utf-8").splitlines()
     assert any("첫 줄" in line and "`# " in line for line in lines)

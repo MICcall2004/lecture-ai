@@ -4,7 +4,12 @@ import json
 from pathlib import Path
 
 from lecture_ai.notes import llm
-from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir, list_pdfs
+from lecture_ai.storage import (
+    DEFAULT_DATA_DIR,
+    get_dir,
+    list_pdfs,
+    write_text_atomic,
+)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "notes.md"
 
@@ -43,7 +48,7 @@ def make_notes(course: str, name: str, data_dir: Path = DEFAULT_DATA_DIR) -> Pat
         + format_transcript(transcript["segments"])
     )
     note = llm.generate(prompt, documents)
-    output_path.write_text(note, encoding="utf-8")
+    write_text_atomic(output_path, note)
     return output_path
 
 

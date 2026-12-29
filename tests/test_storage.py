@@ -12,6 +12,7 @@ from lecture_ai.storage import (
     get_dir,
     list_pdfs,
     move_to_trash,
+    write_text_atomic,
 )
 
 
@@ -127,3 +128,54 @@ def test_list_pdfs_skips_hidden_non_pdf_and_directories(tmp_path: Path):
 
 def test_list_pdfs_returns_empty_when_dir_missing(tmp_path: Path):
     assert list_pdfs(tmp_path / "missing") == []
+
+
+def test_write_text_atomic_saves_korean_text(tmp_path: Path):
+    target = tmp_path / "note.md"
+    content = "# 운영체제 강의노트\n가상 메모리와 페이지 폴트\n"
+
+    write_text_atomic(target, content)
+
+    assert target.read_text(encoding="utf-8") == content
+    assert [p.name for p in tmp_path.iterdir()] == ["note.md"]
+
+
+def test_write_text_atomic_leaves_no_files_when_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "note.md"
+    seen_tmp: list[Path] = []
+
+    def fail_replace(self: Path, dest: Path) -> Path:
+        seen_tmp.append(self)
+        raise OSError("rename failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="rename failed"):
+        write_text_atomic(target, "새 내용")
+
+    assert len(seen_tmp) == 1
+    assert seen_tmp[0].parent == tmp_path
+    assert seen_tmp[0].name.startswith(".")
+    assert seen_tmp[0].name.endswith(".tmp")
+    assert not target.exists()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_write_text_atomic_keeps_existing_file_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "note.md"
+    target.write_text("기존 내용", encoding="utf-8")
+
+    def fail_replace(self: Path, dest: Path) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+
+    with pytest.raises(OSError, match="disk full"):
+        write_text_atomic(target, "덮어쓸 내용")
+
+    assert target.read_text(encoding="utf-8") == "기존 내용"
+    assert [p.name for p in tmp_path.iterdir()] == ["note.md"]
