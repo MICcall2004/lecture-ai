@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import Calendar, { localDate } from './Calendar.tsx'
+import DeleteButton from './DeleteButton.tsx'
 import { classesOn, courseColor, courseLabel, inTerm, type Entry, type Term } from './timetable.ts'
 import UploadSheet from './UploadSheet.tsx'
 import './home.css'
 
 type Lecture = { id: string; date: string | null; title: string | null; status: string; error: string | null }
 type CourseSummary = { name: string; lectures: Lecture[]; materials: number; exams: number }
+const trashIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 
 function termLabel(now: Date) {
   const year = now.getFullYear()
@@ -29,10 +31,11 @@ function courseTag(lectures: Lecture[]) {
   return lectures.some((lecture) => lecture.status === 'failed') ? <span className="tag r">실패</span> : null
 }
 
-export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, entries = [], term = null }: {
+export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, onDeleted, entries = [], term = null }: {
   onOpenCourse: (course: string) => void
   onOpenLecture: (course: string, lectureId: string) => void
   onOpenTimetable?: (courses: string[]) => void
+  onDeleted?: () => void
   entries?: Entry[]
   term?: Term | null
 }) {
@@ -42,6 +45,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
   const [loadFailed, setLoadFailed] = useState(false)
   const [selected, setSelected] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
         const res = await fetch('/api/summary')
         if (!res.ok) throw new Error()
         const data: CourseSummary[] = await res.json()
-        if (active) { setSummary(data); setLoaded(true); setLoadFailed(false) }
+        if (active) { setSummary(data); setLoaded(true); setLoadFailed(false); if (data.length === 0) setDeleting(false) }
       } catch {
         if (active) setLoadFailed(true)
       }
@@ -60,6 +64,12 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
     const timer = setInterval(loadSummary, 3000)
     return () => { active = false; clearInterval(timer) }
   }, [reloadCount])
+
+  function handleDeleted(all = false) {
+    if (all) setDeleting(false)
+    setReloadCount((count) => count + 1)
+    onDeleted?.()
+  }
 
   const now = new Date()
   const lectures = summary.flatMap((course) =>
@@ -124,7 +134,13 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
         </section>
       )}
       <section className="card courses">
-        <div className="ch"><h3>내 과목</h3><small>{summary.length}개</small></div>
+        <div className="ch">
+          <h3>내 과목</h3>
+          <div className="ch-end">
+            <small>{summary.length}개</small>
+            {summary.length > 0 && <button type="button" className="del-toggle" aria-label={deleting ? undefined : '과목 삭제'} aria-pressed={deleting} onClick={() => setDeleting((v) => !v)}>{deleting ? '완료' : trashIcon}</button>}
+          </div>
+        </div>
         {!loaded && !loadFailed && <p className="empty">불러오는 중…</p>}
         {loaded && summary.length === 0 && <p className="empty">아직 과목이 없어요</p>}
         {summary.length > 0 && (
@@ -137,15 +153,21 @@ export default function Home({ onOpenCourse, onOpenLecture, onOpenTimetable, ent
                   <button type="button" className="row" onClick={() => onOpenCourse(course.name)}>
                     <span className={color === null ? 'sq' : `sq k${color}`} aria-hidden="true">{label[0].toUpperCase()}</span>
                     <div><b>{label}</b><small>{courseMeta(course)}</small></div>
-                    {courseTag(course.lectures)}
-                    <span className="chev" aria-hidden="true">›</span>
+                    {!deleting && courseTag(course.lectures)}
+                    {!deleting && <span className="chev" aria-hidden="true">›</span>}
                   </button>
+                  {deleting && <DeleteButton url={`/api/courses/${encodeURIComponent(course.name)}`} label={label} onDeleted={() => handleDeleted()} />}
                 </li>
               )
             })}
           </ul>
         )}
       </section>
+      {deleting && summary.length > 0 && (
+        <div className="card del-all">
+          <DeleteButton url="/api/courses" label="과목 전체" text="과목 전체 삭제" question={`과목 ${summary.length}개를 삭제할까요?`} onDeleted={() => handleDeleted(true)} />
+        </div>
+      )}
       {selected && <div className="bar"><button type="button" className="cta" onClick={() => setSheetOpen(true)}>{selMonth}월 {selDay}일 녹음 올리기</button></div>}
       {sheetOpen && selected && (
         <UploadSheet date={selected} courses={summary.map((course) => course.name)} entries={entries} classes={dayClasses} onClose={() => setSheetOpen(false)} onUploaded={() => { setSheetOpen(false); setReloadCount((count) => count + 1) }} />

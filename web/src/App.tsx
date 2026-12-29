@@ -67,7 +67,8 @@ export default function App() {
     setTimetableOpen(true)
   }
 
-  const home = <Home entries={entries} term={term} onOpenCourse={openCourse} onOpenLecture={openLecture} onOpenTimetable={openTimetable} />
+  const reloadTimetable = () => setTimetableReload((count) => count + 1)
+  const home = <Home entries={entries} term={term} onOpenCourse={openCourse} onOpenLecture={openLecture} onOpenTimetable={openTimetable} onDeleted={reloadTimetable} />
   const list = (
     <CoursePage
       key={course}
@@ -78,7 +79,6 @@ export default function App() {
       onBack={() => setCourse('')}
       onOpen={setPath}
       openPath={path}
-      onDeleted={() => { openCourse(''); setTimetableReload((count) => count + 1) }}
     />
   )
   const reader = path.startsWith('exams/') ? (
@@ -92,7 +92,7 @@ export default function App() {
     <>
       {wide ? (
         <main className={shellClass}>
-          <Sidebar course={course} entries={entries} onHome={() => openCourse('')} onOpenCourse={openCourse} />
+          <Sidebar course={course} entries={entries} onHome={() => openCourse('')} onOpenCourse={openCourse} onDeleted={reloadTimetable} />
           {course !== '' && <div className="list">{list}</div>}
           <div className="doc">
             <Toolbar

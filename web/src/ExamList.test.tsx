@@ -133,7 +133,7 @@ test('deletes exam when editing, reloads list, and closes if open', async () => 
   fireEvent.click(await screen.findByRole('button', { name: '12월 28일 시험자료 삭제' }))
   expect(fetchMock).toHaveBeenCalledTimes(1)
 
-  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
   expect(await screen.findByText('아직 시험자료가 없어요')).toBeTruthy()
   const examsUrl = `/api/courses/${encodeURIComponent('영어')}/exams`
   expect(fetchMock).toHaveBeenNthCalledWith(2, `${examsUrl}/exam-2026-12-28`, { method: 'DELETE' })

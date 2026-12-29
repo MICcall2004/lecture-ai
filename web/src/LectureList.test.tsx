@@ -298,7 +298,7 @@ test('deletes lecture only after confirmation, reloads list, and closes if open'
   fireEvent.click(await screen.findByRole('button', { name: '가상 메모리 삭제' }))
   expect(fetchMock).toHaveBeenCalledTimes(1)
 
-  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
   await waitFor(() => expect(screen.queryByText('가상 메모리')).toBeNull())
   expect(screen.getByText('12월 20일 강의')).toBeTruthy()
   const lecturesUrl = `/api/courses/${encodeURIComponent('영어')}/lectures`
@@ -307,6 +307,6 @@ test('deletes lecture only after confirmation, reloads list, and closes if open'
   expect(onOpen).toHaveBeenCalledWith('')
 
   fireEvent.click(screen.getByRole('button', { name: '12월 20일 강의 삭제' }))
-  fireEvent.click(screen.getByRole('button', { name: '정말 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
   expect((await screen.findByRole('alert')).textContent).toBe('처리 중이라 지울 수 없어요')
 })
