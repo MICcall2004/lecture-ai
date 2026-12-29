@@ -17,7 +17,6 @@ from lecture_ai import jobs, storage, timetable
 from lecture_ai.notes.generate import note_title
 from lecture_ai.storage import DEFAULT_DATA_DIR
 
-COURSE_NAME_PATTERN = r"^[a-z0-9-]+$"
 DATE_ID_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d+$")
 EXAM_NAME_PATTERN = re.compile(r"^exam(-\d{4}-\d{2}-\d{2}(-\d+)?)?$")
 LECTURE_EXTENSIONS = {".m4a", ".mp3", ".wav", ".aac", ".webm"}
@@ -28,7 +27,7 @@ WEB_DIST: Path = Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
 class CourseCreate(BaseModel):
-    name: str = Field(pattern=COURSE_NAME_PATTERN)
+    name: str = Field(pattern=timetable.COURSE_NAME_PATTERN)
 
 
 def next_lecture_id(dirs: list[Path], day: date) -> str:
@@ -231,6 +230,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.post("/api/courses/{course}/lectures/{lecture_id}/retry", status_code=202)
     def retry_lecture(course: str, lecture_id: str) -> dict[str, str]:
+        course_path_or_404(course)
         audio_dir = storage.get_dir(course, "audio", data_dir)
         if not any(p.stem == lecture_id for p in _audio_files(audio_dir)):
             raise HTTPException(status_code=404, detail="강의를 찾을 수 없습니다.")
@@ -239,6 +239,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.get("/api/courses/{course}/lectures/{lecture_id}/note")
     def get_lecture_note(course: str, lecture_id: str) -> dict[str, str | None]:
+        course_path_or_404(course)
         note_path = storage.get_dir(course, "notes", data_dir) / f"{lecture_id}.md"
         if not note_path.is_file():
             raise HTTPException(status_code=404, detail="노트를 찾을 수 없습니다.")
@@ -315,9 +316,9 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, web_dist: Path = WEB_DIST) -> 
 
     @app.get("/api/courses/{course}/exams/{name}")
     def get_exam(course: str, name: str) -> dict[str, object]:
+        course_path = course_path_or_404(course)
         if not EXAM_NAME_PATTERN.fullmatch(name):
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
-        course_path = storage.course_dir(course, data_dir)
         exam_path = course_path / f"{name}.md"
         if not exam_path.is_file():
             raise HTTPException(status_code=404, detail="시험자료를 찾을 수 없습니다.")
