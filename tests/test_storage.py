@@ -10,6 +10,7 @@ from lecture_ai.storage import (
     course_dir,
     ensure_course_dirs,
     get_dir,
+    list_pdfs,
     move_to_trash,
 )
 
@@ -102,3 +103,27 @@ def test_move_to_trash_does_not_create_trash_when_all_missing(tmp_path: Path):
     move_to_trash([data_dir / "missing.md"], data_dir)
 
     assert not (data_dir / ".trash").exists()
+
+
+def test_list_pdfs_returns_case_insensitive_pdfs_sorted_by_name(tmp_path: Path):
+    for name in ("a.pdf", "Slides.PDF", "b.Pdf"):
+        (tmp_path / name).write_bytes(b"%PDF")
+
+    result = list_pdfs(tmp_path)
+
+    assert [p.name for p in result] == ["Slides.PDF", "a.pdf", "b.Pdf"]
+
+
+def test_list_pdfs_skips_hidden_non_pdf_and_directories(tmp_path: Path):
+    (tmp_path / "keep.pdf").write_bytes(b"%PDF")
+    (tmp_path / ".hidden.pdf").write_bytes(b"%PDF")
+    (tmp_path / "memo.txt").write_text("memo", encoding="utf-8")
+    (tmp_path / "folder.pdf").mkdir()
+
+    result = list_pdfs(tmp_path)
+
+    assert [p.name for p in result] == ["keep.pdf"]
+
+
+def test_list_pdfs_returns_empty_when_dir_missing(tmp_path: Path):
+    assert list_pdfs(tmp_path / "missing") == []

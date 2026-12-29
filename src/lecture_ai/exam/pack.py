@@ -6,7 +6,7 @@ from pathlib import Path
 
 from lecture_ai.exam import quiz
 from lecture_ai.notes import llm
-from lecture_ai.storage import DEFAULT_DATA_DIR, course_dir, get_dir
+from lecture_ai.storage import DEFAULT_DATA_DIR, course_dir, get_dir, list_pdfs
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "exam.md"
 IMAGE_PROMPT_PATH = Path(__file__).parent / "prompts" / "image.md"
@@ -64,7 +64,7 @@ def make_exam_pack(
         raise FileNotFoundError(notes_dir)
 
     materials_dir = get_dir(course, "materials", data_dir)
-    documents = sorted(materials_dir.glob("*.pdf")) if materials_dir.exists() else []
+    documents = list_pdfs(materials_dir)
 
     notes = "".join(
         f"\n\n## 강의노트: {note_path.stem}\n" + note_path.read_text(encoding="utf-8")

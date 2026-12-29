@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from lecture_ai.notes import llm
-from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir
+from lecture_ai.storage import DEFAULT_DATA_DIR, get_dir, list_pdfs
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "notes.md"
 
@@ -35,7 +35,7 @@ def make_notes(course: str, name: str, data_dir: Path = DEFAULT_DATA_DIR) -> Pat
     transcript = json.loads(transcript_path.read_text(encoding="utf-8"))
 
     materials_dir = get_dir(course, "materials", data_dir)
-    documents = sorted(materials_dir.glob("*.pdf")) if materials_dir.exists() else []
+    documents = list_pdfs(materials_dir)
 
     prompt = (
         PROMPT_PATH.read_text(encoding="utf-8")
