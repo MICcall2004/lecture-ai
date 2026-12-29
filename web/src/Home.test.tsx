@@ -30,11 +30,13 @@ const sampleSummary = [
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 test('hides upload button before selecting a date and lists courses', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
@@ -55,6 +57,7 @@ test('hides upload button before selecting a date and lists courses', async () =
 })
 
 test('shows day lectures with course names, opens only done lectures, and opens UploadSheet', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const fetchMock = vi.fn(() => Promise.resolve(jsonResponse(sampleSummary)))
@@ -84,6 +87,7 @@ test('shows day lectures with course names, opens only done lectures, and opens 
 })
 
 test('shows empty day message and reloads after upload', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const fetchMock = vi
@@ -164,6 +168,7 @@ test('places timetable button outside courses section and calls onOpenTimetable 
 })
 
 test('shows Korean course titles in course list, day lectures, and upload sheet while using folder names for actions', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const entries = [
@@ -202,6 +207,7 @@ test('shows Korean course titles in course list, day lectures, and upload sheet 
 })
 
 test('shows unrecorded scheduled classes without duplicating recorded courses', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const entries = [
@@ -234,6 +240,7 @@ test('shows unrecorded scheduled classes without duplicating recorded courses', 
 })
 
 test('uses matching course color classes across sidebar, home icons, planned classes, upload sheet, and calendar dots', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const entries = [
@@ -278,6 +285,7 @@ test('uses matching course color classes across sidebar, home icons, planned cla
 })
 
 test('hides empty dots, planned classes, and upload recommendations outside term while keeping recorded dots', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   const entries = [
@@ -328,6 +336,7 @@ test('hides course delete icon when there are no courses', async () => {
 })
 
 test('toggles delete mode in Home, hides tags and chevrons, and deletes a course or all courses', async () => {
+  localStorage.setItem('calendar-view', 'month')
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
   let list = sampleSummary.slice()
@@ -384,4 +393,108 @@ test('toggles delete mode in Home, hides tags and chevrons, and deletes a course
   expect(onDeleted).toHaveBeenCalledTimes(2)
   expect(screen.getByText('아직 과목이 없어요')).toBeTruthy()
   expect(screen.queryByRole('button', { name: '과목 삭제' })).toBeNull()
+})
+
+test('defaults to week view, switches to month calendar, and switches back to week', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  const monthBtn = screen.getByRole('button', { name: '달' })
+  const weekBtn = screen.getByRole('button', { name: '주' })
+  expect(weekBtn.getAttribute('aria-pressed')).toBe('true')
+  expect(monthBtn.getAttribute('aria-pressed')).toBe('false')
+  expect(document.querySelector('.week')).toBeTruthy()
+  expect(document.querySelector('.calendar')).toBeNull()
+  expect(screen.queryByText('날짜를 누르면 그날 녹음을 올릴 수 있어요')).toBeNull()
+  expect(document.querySelector('.view-body')?.classList.contains('switched')).toBe(false)
+  expect(screen.getByRole('heading', { name: '내 과목' })).toBeTruthy()
+
+  fireEvent.click(monthBtn)
+  expect(monthBtn.getAttribute('aria-pressed')).toBe('true')
+  expect(weekBtn.getAttribute('aria-pressed')).toBe('false')
+  expect(document.querySelector('.calendar')).toBeTruthy()
+  expect(document.querySelector('.week')).toBeNull()
+  expect(screen.getByText('날짜를 누르면 그날 녹음을 올릴 수 있어요')).toBeTruthy()
+  expect(document.querySelector('.view-body')?.classList.contains('switched')).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: '10' }))
+  expect(screen.getByRole('button', { name: '12월 10일 녹음 올리기' })).toBeTruthy()
+
+  fireEvent.click(weekBtn)
+  expect(weekBtn.getAttribute('aria-pressed')).toBe('true')
+  expect(monthBtn.getAttribute('aria-pressed')).toBe('false')
+  expect(document.querySelector('.week')).toBeTruthy()
+  expect(document.querySelector('.calendar')).toBeNull()
+  expect(screen.queryByRole('button', { name: '12월 10일 녹음 올리기' })).toBeNull()
+  expect(screen.getByRole('heading', { name: '내 과목' })).toBeTruthy()
+})
+
+test('persists the chosen view in localStorage across remounts', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12, 0))
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(jsonResponse(sampleSummary))))
+  const first = render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '달' }))
+  expect(localStorage.getItem('calendar-view')).toBe('month')
+  first.unmount()
+
+  const second = render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByRole('button', { name: '달' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '주' }).getAttribute('aria-pressed')).toBe('false')
+  expect(document.querySelector('.calendar')).toBeTruthy()
+  expect(document.querySelector('.week')).toBeNull()
+  expect(document.querySelector('.view-body')?.classList.contains('switched')).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: '주' }))
+  expect(localStorage.getItem('calendar-view')).toBe('week')
+  second.unmount()
+
+  render(<Home onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByRole('button', { name: '주' }).getAttribute('aria-pressed')).toBe('true')
+  expect(document.querySelector('.week')).toBeTruthy()
+  expect(document.querySelector('.calendar')).toBeNull()
+})
+
+test('opens UploadSheet from week view with the clicked course recommended and reloads after upload', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 29, 12, 0))
+  const entries = [
+    { course: 'database-systems', title: '데이터베이스', slots: [{ day: 0, start: '09:00', end: '10:15' }] },
+    { course: 'operating-systems', title: '운영체제', slots: [{ day: 0, start: '13:00', end: '14:15' }] },
+  ]
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+    .mockResolvedValueOnce(new Response('', { status: 201 }))
+    .mockResolvedValueOnce(jsonResponse(sampleSummary))
+  vi.stubGlobal('fetch', fetchMock)
+  render(<Home entries={entries} onOpenCourse={() => {}} onOpenLecture={() => {}} />)
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  fireEvent.click(screen.getByRole('button', { name: '운영체제 녹음 올리기' }))
+
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.getByText('12월 28일 어느 과목인가요?')).toBeTruthy()
+  const sheetRows = screen.getByRole('dialog').querySelectorAll('li')
+  expect(sheetRows[0].textContent).toContain('운영체제')
+  expect(sheetRows[0].textContent).toContain('추천')
+  expect(sheetRows[1].textContent).toContain('데이터베이스')
+  expect(sheetRows[1].textContent).toContain('이날 수업 아님')
+
+  const file = new File(['audio'], 'lecture.m4a')
+  fireEvent.change(screen.getByLabelText('운영체제'), { target: { files: [file] } })
+
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(fetchMock.mock.calls[1][0]).toBe('/api/courses/operating-systems/lectures')
+  expect((fetchMock.mock.calls[1][1].body as FormData).get('lecture_date')).toBe('2026-12-28')
+  expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/summary')
 })
