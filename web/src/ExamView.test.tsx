@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import ExamView from './ExamView.tsx'
 import type { QuizQuestion } from './quiz.ts'
@@ -308,4 +308,103 @@ test('하나도 안 풀고 채점하기를 눌러도 0점으로 채점된다', a
   expect(screen.getByText('0점 · 0 / 2 정답')).toBeTruthy()
   expect(screen.getAllByText('정답')).toHaveLength(2)
   expect(screen.queryByText('내 답')).toBeNull()
+})
+
+const tocMarkdown = `## 핵심 개념 요약
+### 1. 가상 메모리
+주소를 나눈다.
+
+### 페이지 교체
+LRU를 근사한다.
+
+## 용어 정리표
+| 용어 | 영어 원문 | 설명 |
+| --- | --- | --- |
+| 페이지 | page | 고정 크기 블록 |
+
+## 예상 문제와 답
+### 문제 1
+이유는?`
+
+test('주제 2개면 목차에 링크 2개가 순서대로 보인다', async () => {
+  stubExam(tocMarkdown)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const nav = await screen.findByRole('navigation', { name: '주제 목차' })
+  const links = within(nav).getAllByRole('link')
+  expect(links.map((link) => link.textContent)).toEqual(['1. 가상 메모리', '페이지 교체'])
+})
+
+test('각 링크의 href는 해당 주제 카드의 id를 가리킨다', async () => {
+  stubExam(tocMarkdown)
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const nav = await screen.findByRole('navigation', { name: '주제 목차' })
+  const links = within(nav).getAllByRole('link')
+  const cards = container.querySelectorAll('.summary-card')
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([`#${cards[0].id}`, `#${cards[1].id}`])
+  expect(cards[0].id).toBe('topic-0')
+  expect(cards[1].id).toBe('topic-1')
+  expect(cards[0].querySelector('h3')?.textContent).toBe('가상 메모리')
+  expect(cards[1].querySelector('h3')?.textContent).toBe('페이지 교체')
+})
+
+test('제목 없는 머리말은 목차에서 빠진다', async () => {
+  stubExam(`## 핵심 개념 요약
+> 시험 핵심 포인트
+
+### 1. 가상 메모리
+주소를 나눈다.
+
+### 2. 페이지 교체
+LRU를 근사한다.
+
+## 용어 정리표
+| 용어 | 영어 원문 | 설명 |
+| --- | --- | --- |
+| 페이지 | page | 고정 크기 블록 |
+
+## 예상 문제와 답
+### 문제 1
+이유는?`)
+  const { container } = render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  const nav = await screen.findByRole('navigation', { name: '주제 목차' })
+  const links = within(nav).getAllByRole('link')
+  expect(links.map((link) => link.textContent)).toEqual(['1. 가상 메모리', '2. 페이지 교체'])
+  const cards = container.querySelectorAll('.summary-card')
+  expect(cards).toHaveLength(3)
+  expect(links.map((link) => link.getAttribute('href'))).toEqual(['#topic-1', '#topic-2'])
+  expect(cards[1].id).toBe('topic-1')
+  expect(cards[2].id).toBe('topic-2')
+})
+
+test('제목 있는 주제가 2개 미만이면 목차가 없다', async () => {
+  stubExam(`## 핵심 개념 요약
+> 시험 핵심 포인트
+
+### 1. 가상 메모리
+주소를 나눈다.
+
+## 용어 정리표
+| 용어 | 영어 원문 | 설명 |
+| --- | --- | --- |
+| 페이지 | page | 고정 크기 블록 |
+
+## 예상 문제와 답
+### 문제 1
+이유는?`)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  expect(await screen.findByRole('heading', { level: 3, name: '가상 메모리' })).toBeTruthy()
+  expect(screen.queryByRole('navigation', { name: '주제 목차' })).toBeNull()
+})
+
+test('용어 탭으로 바꾸면 목차가 없다', async () => {
+  stubExam(tocMarkdown)
+  render(<ExamView url={examUrl} onBack={() => {}} />)
+
+  expect(await screen.findByRole('navigation', { name: '주제 목차' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '용어 1' }))
+  expect(screen.queryByRole('navigation', { name: '주제 목차' })).toBeNull()
 })
