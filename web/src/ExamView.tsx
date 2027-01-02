@@ -11,9 +11,23 @@ function Markdown({ text }: { text: string }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
 }
 
-function SummaryCard({ number, title, body }: { number: string; title: string; body: string }) {
+function TopicToc({ parts }: { parts: { number: string; title: string }[] }) {
+  const items = parts.map((part, index) => ({ ...part, index })).filter((part) => part.title)
+  if (items.length < 2) return null
   return (
-    <article className="card summary-card">
+    <nav className="toc" aria-label="주제 목차">
+      {items.map(({ number, title, index }) => (
+        <a key={index} href={`#topic-${index}`}>
+          {number ? `${number}. ${title}` : title}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+function SummaryCard({ id, number, title, body }: { id: string; number: string; title: string; body: string }) {
+  return (
+    <article id={id} className="card summary-card">
       {title && (
         <div className="summary-head">
           {number && <span className="summary-num">{number}</span>}
@@ -56,6 +70,7 @@ function ExamBody({ markdown, quiz }: { markdown: string; quiz: QuizQuestion[] }
     { name: '문제', label: `문제 ${exam.questions.length}` },
     ...(hasQuiz ? [{ name: '모의시험', label: '모의시험' }] : []),
   ]
+  const parts = splitSummary(exam.summary)
   return (
     <>
       <div className="seg">
@@ -65,8 +80,16 @@ function ExamBody({ markdown, quiz }: { markdown: string; quiz: QuizQuestion[] }
           </button>
         ))}
       </div>
-      {tab === '요약' &&
-        splitSummary(exam.summary).map((part, index) => <SummaryCard key={index} {...part} />)}
+      {tab === '요약' && (
+        <div className="summary-layout">
+          <TopicToc parts={parts} />
+          <div className="summary-list">
+            {parts.map((part, index) => (
+              <SummaryCard key={index} id={`topic-${index}`} {...part} />
+            ))}
+          </div>
+        </div>
+      )}
       {(tab === '용어' || tab === '문제') && (
         <div className="card">
           {tab === '용어' &&
